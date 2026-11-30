@@ -1,0 +1,56 @@
+# メインアプリ `main.py` の詳細メモ
+
+`main.py` を触る前に読む。両アプリ共通のルールは `CLAUDE.md` にある。
+
+ファイルは番号付きのセクションに分かれている：CSS → データ管理関数 → レーティング/段位 → 共通 UI → 各 `page_*()` → メインルーティング。
+
+## データの読み書き
+- 保存は追記ではない（メインアプリ）。`conn.update()` でシート全体を DataFrame ごと上書きする。
+- 読み込みは2種類ある。表示用の `fetch_data_cached` と、保存直前に使う `fetch_data_fresh`（`st.connection`、失敗時は最大3回リトライ）。
+  - メインアプリの表示用読み込みも gspread を直接使う。`_BATCH_SHEETS`（score / members / pending_buffer / player_profits / daily_profits）を `_batch_fetch()` で「シート一覧1回＋`values_batch_get` 1回」で読み、`_read_store()`（`st.cache_resource`、全セッション共通）に60秒置く。`process_score_df()` の結果も同じ読み込み結果に対しては使い回す（`_load_score_processed_fast()`）。
+  - 値の変換（`_values_to_df()`）は `st.connection` が内部で使う `gspread_dataframe.get_as_dataframe` と同じにしてある。**シートのグリッドの行数・列数まで空欄で埋めるところも含めて同じにすること**（空行があると数値列が float になるなど、型が変わる）。
+  - サービスアカウント以外の設定・通信エラーのときは、従来の `conn.read`（`_fetch_single_cached`）に自動で戻る。
+  - キャッシュを捨てるのは今までどおり `fetch_data_cached.clear()`（`_fetch_pending_cached.clear()` / `_fetch_player_profit.clear()` も同じ処理）。書き込み処理は必ず「キャッシュをクリア → `load_score_data_fresh()` で最新を取得 → 変更を加える → `save_score_data()`」の順で行う。複数端末から同時に入力されても上書きで消えないようにするためなので、この流れは崩さないこと。
+
+## 集計・レーティング・段位
+
+### ランキング集計の決まりごと
+- 同率スコアは**同率順位**にする。`assign_competition_rank(df, sort_col, ascending)` を使う（1224式）。
+- 「5連勝以上回数」のような**カウント系はスコア0の人を対象外**にする。
+- **連続記録（最長連勝・最長連続ラス回避など）は単日のみ**。日付をまたいだ連続はカウントしない。
+  - 連続記録は**プレイヤーごと**に「日時 → GameNo」の順で並べて数え、**論理日付が変わったらリセット**する。卓をまたいで交互に入力されても、ほかの卓の局は間に入らない（2026-11 にテストデータで確認済み: 3卓同時・途中で卓を移動・0時またぎ・9時またぎ・後から日時指定で入力）。個人ページ（`page_personal` の `_max_streak` / `_current_streak` / `_after_rate`）も同じルール。
+- ランキングPT: 各項目で 1位10pt / 2位7pt / 3位5pt / 4位3pt / 5位2pt / 6〜10位1pt。集計対象は10項目から「レーティング」「段位」を除いた構成。
+
+### レーティングと段位
+- レーティングは `RATING_INIT = 1500` スタート。基本ポイントは 1着 `+30` / 2着 `-10` / 3着 `-17`。
+- 調整係数は `_rating_adjust_factor(games)`。350戦以降は一律 `0.3`。
+- 相手レートとの差による補正は `(opp_avg - cur) / 40.0` で、`RATING_CORRECTION_CAP = 5.0` で±5ptに丸める。**この丸め処理はコード中2か所にあるので、片方だけ直さないこと。**
+- 段位は**累積pt方式**（リセット無し）。`DAN_TABLE` の閾値と `DAN_POINTS_1/2/3`（+30 / -3 / -15）で決まる。
+- 調整の目安: **2000戦で平均着順1.95を切る人が八段以上になること**。定数を触ったらこの基準で確認する。
+
+### ページ遷移
+- Streamlit の multipage 機能は使っていない。`st.session_state["page"]` に文字列を入れて `st.rerun()` し、ファイル末尾の if/elif で `page_*()` を呼び分ける。
+- ページを追加するときは `NAV_ITEMS`、末尾のルーティング、そしてそのページの先頭で呼ぶ `render_top_nav("<key>")` の3か所を揃える。
+- 現在のページ: `home` / `personal` / `history` / `versus2` / `versus3` / `edit` / `ranking` / `monthly` / `sheets` / `profitpt`。
+- `edit`（データ修正・削除 `page_edit`）は、**着順表ページ（`sheets`）の各卓の下の「この回を修正」**から開く（`_open_edit_page()` が `editing_game_id` / `edit_return_page` / `page="edit"` をセット）。更新・削除・キャンセルのあとは `edit_return_page` のページに戻る。修正・削除は仮保存（`pending_buffer`）に入り、「まとめて保存」でシートに反映される。
+- 着順表ページの日付は `sheets_date_value` に控えてあり、編集ページから戻っても同じ日付を表示する。
+- 一時保存などの結果メッセージ（`success_msg`）は `render_pending_bar()` の先頭で表示する。
+- `st.form` の中の部品には `on_change` を付けられない（送信ボタンだけ可）。付けると `StreamlitInvalidFormCallbackError` で画面ごと開かなくなる。編集ページの席入力（`player_input_row_dynamic`）は `type_map=None` で呼んでいるのはこのため。
+- ページをまたいで値を渡すときも session_state を使う（`personal_player` / `jump_to_player` / `editing_game_id` / `success_msg` など）。
+
+### 計算の速さ
+- **重い集計は `@_memo_by_data` で結果を使い回している**（`get_all_member_names` / `load_ratings_effective` / `get_player_rating_history` / `get_player_top5_rankings` / `compute_ranking_points_all` / `compute_period_basic_stats`）。キーは「引数＋元データ（成績・メンバー・仮保存）の指紋（`_data_key()`）」なので、データが1件でも変われば計算し直しになる。全セッション共通で、返り値は複製して返す。
+  - 付けてよいのは「成績・メンバー・仮保存だけから結果が決まり、画面に何も描かない」関数だけ。今日の日付・`session_state`・他のシートを見る関数や、`st.*` で描画する関数に付けると、古い結果が出たり表示が消えたりする。
+  - 消すときは `<関数>.clear()`（全部の使い回しが消える）。
+- **行のループは `df.iterrows()` ではなく `_rows(df)` を使う**（行は dict。`row["列名"]` / `row.get()` で読む）。iterrows は数千行で遅い。数値列だけの表では iterrows と同じ結果にするため自動で iterrows に戻る。
+- 「1行=1対局」を「1行=1人の1対局」（name / rank / date / dt / game_no / player_type / seat）に展開するのは `_build_score_records(df)`。ランキング系の集計はこれを使う。
+
+### UI の注意点
+- カード類は `st.markdown(..., unsafe_allow_html=True)` で HTML を直接組み立てている。
+- **HTML を `st.markdown` に渡すときは必ず `_html()` を通すこと。** 行頭に4つ以上の空白が入った HTML は Markdown にコードブロックと解釈され、タグがそのまま画面に出る。`_html()` は改行とインデントを除去する。過去に役満回数タブでこのバグが出ている。
+- グラフは Altair。背景・目盛りの色は `configure_view(fill="#f1edec")` / `configure_axis(gridColor="#e2dbd6", labelColor="#5a504a")` に合わせる（暗い色を戻さないこと）。
+- 配色の上書きは `hide_style` の末尾「デザイン統一 (2026-11-20)」にまとめてある（ボタン・タブ・入力欄・プルダウン・お知らせ枠・`st.metric` など）。ボタンの CSS は `.stButton button`（子孫）で書く。`st.form_submit_button` は `.stButton` ではなく `[data-testid="stFormSubmitButton"]` なので別に指定している。
+- **`st.markdown('<div class="...">')` で Streamlit の部品を囲むことはできない**（div はその場で閉じられ、部品は外に出る。空の要素ができて余白だけ増える）。部品に CSS を当てたいときは `st.container(key="...")` で囲み、Streamlit が付ける `st-key-<key>` クラスを目印にする（上部ナビ `st-key-topnav`、ホームのメニュー `st-key-home_menu` / `st-key-menu-<色>-<ページ>`）。
+- Streamlit 1.5x では `.main .block-container` が効かない。ページ全体の余白は `[data-testid="stMainBlockContainer"]` に当てる。
+- スマホ (幅640px以下) 向けの調整は CSS 末尾の「UI改善 (2026-11)」にまとめてある: 上部ナビは横1列で横スクロール、ホームのメニューは2列、`st.metric` を並べた列は2列、`.stats-table` は文字単位で折り返さず横スクロール。タッチ端末で押した後もボタンが光ったままになる (hover が残る) のは `@media (hover: none)` で消している。
+- 収支管理ページ（`profitpt` / `page_profit_pt`）は閲覧だけ（2026-11-22 に入力フォームを削除。`player_profits` シートに直接書き込む）。収支ランキングの「1半荘平均」「月あたり最高/最低1半荘平均」は `compute_profit_per_game_stats()` が、月ごとの収支を同じ月（論理日付の月）の打数で割って出す。
