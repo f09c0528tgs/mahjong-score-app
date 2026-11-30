@@ -8677,7 +8677,7 @@ def page_ranking():
         </div>
         """, unsafe_allow_html=True)
 
-        st.caption("上の10項目それぞれで順位を判定し、獲得ポイントを合計します。お客さん/スタッフは別々に集計。")
+        st.caption("上の8項目それぞれで順位を判定し、獲得ポイントを合計します。お客さん/スタッフは別々に集計。")
 
         with st.spinner("全ランキング項目のポイントを集計中..."):
             pt_result = compute_ranking_points_all(min_games=min_games)
