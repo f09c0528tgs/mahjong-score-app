@@ -334,8 +334,9 @@ hr { border-color: var(--border) !important; }
 .st-key-action_bar [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
 .st-key-action_bar [data-testid="stColumn"] { min-width: 0 !important; }
 .st-key-action_bar .stButton button { min-height: 52px !important; padding: 0 0.25rem !important; }
+/* 狭い画面では「保存して空席に」が収まるように小さくする。SAVE_BTN_CSS の .face も同じ大きさにすること */
 .st-key-action_bar .stButton button p {
-    font-size: 0.9rem !important; line-height: 1.2 !important; white-space: nowrap !important;
+    font-size: clamp(11px, 3.6vw, 14.4px) !important; line-height: 1.2 !important; white-space: nowrap !important;
 }
 
 /* 計算中に Streamlit が部品を薄くするのを止める (保存中のリングが見えにくくなるため) */
@@ -1864,7 +1865,7 @@ SAVE_BTN_CSS = """
 }
 .face {
     height: 47px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px;
-    background: #6e5236; font-size: 14.4px; font-weight: 800; line-height: 1.2; white-space: nowrap;
+    background: #6e5236; font-size: clamp(11px, 3.6vw, 14.4px); font-weight: 800; line-height: 1.2; white-space: nowrap;
     transition: transform 0.12s ease-out;
 }
 .save:active:not(:disabled) .face, .save.busy .face { transform: translateY(5px); background: #5f462e; transition-duration: 0.03s; }
