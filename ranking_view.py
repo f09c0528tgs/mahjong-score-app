@@ -1619,6 +1619,8 @@ button:focus-visible, .search:focus-visible { outline: 2px solid #6e5236; outlin
 }
 .group { font-size: 13px; font-weight: 800; color: #62574f; margin: 10px 0 6px; }
 .group:first-child { margin-top: 2px; }
+/* ここから下は、最近打っていない人 */
+.group.rest { margin-top: 18px; padding-top: 12px; border-top: 2px solid #85766c; }
 .names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .name {
     min-height: 52px; padding: 6px 10px; border: 2px solid transparent; border-radius: 12px; cursor: pointer;
@@ -1654,10 +1656,10 @@ export default function (component) {
         showValue(name);
         setTriggerValue("picked", { name });
     };
-    const addGroup = (page, title, names) => {
+    const addGroup = (page, title, names, line) => {
         if (!names.length) return;
         const h = document.createElement("div");
-        h.className = "group";
+        h.className = "group" + (line ? " rest" : "");
         h.textContent = title;
         const grid = document.createElement("div");
         grid.className = "names";
@@ -1686,21 +1688,30 @@ export default function (component) {
     const draw = () => {
         const q = norm(search.value);
         const hits = q ? data.names.filter((n) => norm(n).includes(q)) : data.names;
-        const recent = new Set(data.recent);
+        // 上から 今日打った人 → 直近1ヶ月で打った人 → (線) → 最近打っていない人
+        const today = new Set(data.recent);
+        const month = data.month.filter((n) => !today.has(n));
+        const active = [...data.recent, ...month];
+        const activeSet = new Set(active);
         data.tabs.forEach((tab, i) => {
             const page = pages.children[i];
             const ok = (n) => !tab.type || data.types[n] === tab.type;
             const names = hits.filter(ok);
             for (const row of [tabRow, thumb]) row.children[i].lastChild.textContent = names.length + "人";
             page.replaceChildren();
+            const shown = new Set(names);
+            const on = (n) => shown.has(n);
+            const rest = names.filter((n) => !activeSet.has(n));
+            const line = rest.length < names.length;   // 線の上に誰もいなければ、線は引かない
             if (q) {
-                addGroup(page, "見つかった人", names);
+                addGroup(page, "見つかった人", active.filter(on));
+                addGroup(page, "最近打っていない人", rest, line);
                 if (!hits.length) addNone(page, "見つかりません。初めての人は「新規登録」タブで登録してください。");
                 else if (!names.length) addNone(page, tab.label + "には見つかりません。ほかのタイプに " + hits.length + "人 います。");
             } else {
-                const now = data.recent.filter(ok);
-                addGroup(page, "今日打った人", now);
-                addGroup(page, now.length ? "ほかの人" : "全員", names.filter((n) => !recent.has(n)));
+                addGroup(page, "今日打った人", data.recent.filter(on));
+                addGroup(page, "直近1ヶ月で打った人", month.filter(on));
+                addGroup(page, active.length ? "最近打っていない人" : "全員", rest, line);
                 if (!names.length) addNone(page, tab.label + "の人はいません。");
             }
         });
@@ -1820,12 +1831,14 @@ export default function (component) {
 _name_sheet = st.components.v2.component("pine_name_sheet", html=NAME_SHEET_HTML, css=NAME_SHEET_CSS, js=NAME_SHEET_JS)
 
 
-def name_picker(label, names, state_key, name_types, recent=(), taken=None, can_clear=True):
+def name_picker(label, names, state_key, name_types, recent=(), month=(), taken=None, can_clear=True):
     """
     名前の欄 (押すとボトムシートが開く)。選んだ名前は session_state[state_key] に入る (空席なら None)。
     state_key はウィジェットのキーではないので、いつ書き換えてもよく、その値がそのまま画面に出る。
     name_types = {名前: タイプ} (シートの中でタイプごとに絞り込むため。無い人は名前から推測)
-    recent = 先に出す人 (今日打った人)、taken = {名前: ほかの席} (印を付けるだけで、選ぶことはできる)
+    recent = いちばん上に出す人 (今日打った人)、month = その次に出す人 (直近1ヶ月で打った人。recent と重なってよい)。
+    どちらにもいない人は、線を引いてその下に出す。
+    taken = {名前: ほかの席} (印を付けるだけで、選ぶことはできる)
     """
     ss = st.session_state
     comp_key = f"sheet_{state_key}"
@@ -1842,7 +1855,8 @@ def name_picker(label, names, state_key, name_types, recent=(), taken=None, can_
         data={"label": label, "value": value, "names": list(names),
               "types": {n: name_types.get(n) or _guess_type_from_name(n) for n in names},
               "tabs": [{"type": "", "label": "すべて"}] + [{"type": t, "label": TYPE_LABELS[t]} for t in TYPE_BUTTON_ORDER],
-              "recent": [n for n in recent if n in known], "taken": taken or {}, "can_clear": can_clear},
+              "recent": [n for n in recent if n in known], "month": [n for n in month if n in known],
+              "taken": taken or {}, "can_clear": can_clear},
     )
     return value
 
@@ -1947,12 +1961,20 @@ def save_button(kind, label, help_text, saving, can_save, light=False):
 
 
 def _recent_names(df_games):
-    """その対局に出た人を、最後に打ったのが新しい順に返す"""
+    """df_games の対局に出た人を、最後に打ったのが新しい順に返す"""
     if df_games is None or df_games.empty:
         return []
     df = df_games.sort_values([k for k in ["日時Obj", "GameNo"] if k in df_games.columns], ascending=False)
     found = (str(r.get(f"{s}さん", "")).strip() for r in df.to_dict("records") for s in SEATS)
     return list(dict.fromkeys(n for n in found if n))
+
+
+def _month_names(df_all, today):
+    """直近1ヶ月 (1ヶ月前の同じ日〜今日の営業日) に打った人を、最後に打ったのが新しい順に返す"""
+    if df_all is None or df_all.empty:
+        return []
+    since = (pd.Timestamp(today) - pd.DateOffset(months=1)).date()
+    return _recent_names(df_all[df_all["論理日付"].between(since, today)])
 
 
 def _seat_key(table_no, seat):
@@ -2139,6 +2161,7 @@ def page_input():
     _step_label("メンバー", "席を押すと名前の一覧が出ます")
     seat_info = {}
     recent = _recent_names(df_today)
+    month = _month_names(df_all, today)
     # 名前の一覧をタイプで絞り込むときも、選んだときに自動で入るタイプと同じ決め方にする
     name_types = {n: resolve_player_type(n, member_type, last_types)[0] for n in member_names}
     for seat in SEATS:
@@ -2146,7 +2169,7 @@ def page_input():
             ss[_seat_key(table_no, seat)] = None      # 未選択、またはシートから消えた名前
     for seat in SEATS:
         sel_name = name_picker(
-            SEAT_LABELS[seat], member_names, _seat_key(table_no, seat), name_types, recent=recent,
+            SEAT_LABELS[seat], member_names, _seat_key(table_no, seat), name_types, recent=recent, month=month,
             taken={ss[_seat_key(table_no, x)]: SEAT_LABELS[x] for x in SEATS
                    if x != seat and ss[_seat_key(table_no, x)]},
         )
@@ -2303,7 +2326,8 @@ def page_input():
         _step_label(f"{table_mark(table_no)} {int(table_no)}卓の今日の記録", f"{len(df_tbl)}回")
         _render_table(df_tbl.reset_index(drop=True), get_fee_cuts(fees, table_no))
         render_fix_section(df_tbl, fees, closings_today=get_day_closings(load_closings(), today),
-                           table_no=int(table_no), member_names=member_names, name_types=name_types)
+                           table_no=int(table_no), member_names=member_names, name_types=name_types,
+                           month_names=month)
 
     # --- 上のカード・選手チップの中身 (ここまでで分かった内容で描く) ---
     fee_txt = f"未集金 {open_fee}枚" if open_fee else "未集金なし"
@@ -2345,7 +2369,7 @@ def _int_rank(v):
         return None
 
 
-def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, name_types):
+def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, name_types, month_names):
     """
     「まちがいを直す」: この卓の今日の回を選んで、着順 (と名前・タイプ・備考) を直す、または消す。
     シートは、その回の行の変わったセルだけを書き換える (GameNo で行を探す)。
@@ -2414,7 +2438,8 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
                 if cur_name[s] and cur_name[s] not in opts:
                     opts = [cur_name[s]] + opts
                 new_name[s] = name_picker(
-                    SEAT_LABELS[s], opts, f"fix_{gno}_name_{s}", name_types, recent=_recent_names(df_tbl), can_clear=False,
+                    SEAT_LABELS[s], opts, f"fix_{gno}_name_{s}", name_types,
+                    recent=_recent_names(df_tbl), month=month_names, can_clear=False,
                     taken={ss[f"fix_{gno}_name_{x}"]: SEAT_LABELS[x] for x in SEATS if x != s})
                 new_type[s] = st.segmented_control(
                     f"{s}席のタイプ", TYPE_BUTTON_ORDER, format_func=lambda t: TYPE_LABELS[t],
