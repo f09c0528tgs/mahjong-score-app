@@ -147,6 +147,10 @@ Google スプレッドシートへの接続設定は `.streamlit/secrets.toml` �
 - **文字色**: 文字と背景のコントラスト比 4.5 以上を目安にする。タブの背景切り替えアニメーションは一瞬読めなくなるので切ってある。
 - **成績を付ける画面の構成**: 上のカード（卓・セット・何局目・未集金）と選手チップ（`_chips_html()`、着順が決まるとトップをこげ茶で強調）は、`st.empty()` で場所だけ取っておき、名前・着順が決まったあと最後に中身を描く。
 - **操作ボタンは画面の下に固定**（`st.container(key="action_bar")`、[クリア][保存して次へ][保存して空席に]）。Streamlit は `st.container` を同じ高さの `stLayoutWrapper` で包むので、`position: sticky` はその外側（`[data-testid="stLayoutWrapper"]:has(> .st-key-action_bar)`）に付けている。中の要素に付けても固定されない。
+- **「保存して次へ」は自作の部品**（`_save_button`、`SAVE_BTN_*`。`st.components.v2`、Shadow DOM なので `CUSTOM_CSS` は効かない）。押すと沈み、保存が終わるまで中でリングが回る。
+  - リングは、押した瞬間はブラウザ側（`btn.sent` = 押したときの受付番号）、サーバーが受け付けたあと（`data.seq` が変わる）は `data.busy` で出す。30秒受け付けられなければ元に戻す（通信切れ対策）。
+  - 保存の流れ: ボタンの callback `_request_save("next" / "reset")` が `save_request` を立てて `save_seq` を+1 → `page_input()` が3つのボタンを押せない状態で描いてから保存 → **成功でも失敗でも必ず `st.rerun()`**（しないとリングが止まらない）。失敗・二重登録のお知らせは `save_notice` に入れ、次の実行で操作ボタンのすぐ上に出す。
+  - **保存の前後で出入りするお知らせは `st.empty()` で場所を固定する**（`flash_slot` / `notice_slot`）。`if` で直接出すと下の部品の位置がずれて保存ボタンが作り直され、続けて保存したときにリングが途切れる。
 - **ボタンの CSS は `.stButton button`（子孫）で書く**。`help=` を付けたボタンは間にツールチップ用の要素が入るので、`.stButton > button` だと当たらない。
 - **押しやすさ**: タイプ・着順のボタン (`st.segmented_control`) は、離れた平らなキーとして横幅いっぱいに並べている（着順は `st.container(key="rank_area")` 内で高さ64px）。Streamlit はボタン群の内側の div に `max-width: fit-content` を付けるので、`[data-testid="stButtonGroup"] > div` の `max-width: none` を消すと幅いっぱいにならない。セット、下の操作ボタン、集金の確認ボタンはスマホでも横並び（`.st-key-table_set` / `.st-key-action_bar` / `.st-key-fee_confirm`）。
 - **2卓以上**: 卓は上の切り替えボタン（`st.container(key="table_pick_area")`、今日立っている卓＋「＋次の卓」）で選ぶ。卓ごとに色と印（`TABLE_MARKS` / `TABLE_COLORS`）を決めてあり、上のカード・下の「入力先」・着順表の見出しで同じ色を使う。**名前・セット・手で変えたタイプは卓ごとに覚える**（名前は `sel_name_<卓>_<席>` にそのまま残る。控えは `_table_mem()`）。Streamlit は画面に出ていないウィジェットの値を捨てるので、セットとタイプは、別の卓から戻ったときに控えから戻している。選んだ人がほかの卓の最後の局（`get_table_status()`）や、ほかの卓の入力欄にもいると警告を出す（保存は止めない）。

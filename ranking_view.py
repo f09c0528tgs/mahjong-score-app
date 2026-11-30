@@ -8,6 +8,7 @@
 """
 
 import bisect
+from contextlib import nullcontext
 from html import escape as html_escape
 import re
 import time
@@ -336,6 +337,9 @@ hr { border-color: var(--border) !important; }
 .st-key-action_bar .stButton button p {
     font-size: 0.9rem !important; line-height: 1.2 !important; white-space: nowrap !important;
 }
+
+/* 計算中に Streamlit が部品を薄くするのを止める (保存中のリングが見えにくくなるため) */
+.st-key-action_bar [data-testid="stElementContainer"] { opacity: 1 !important; }
 
 /* ---------- サマリバッジ (着順表タブ) ---------- */
 .summary-badge {
@@ -1843,6 +1847,84 @@ def name_picker(label, names, state_key, name_types, recent=(), taken=None, can_
     return value
 
 
+# ---------- 「保存して次へ」ボタン (押すと沈み、保存が終わるまで中でリングが回る) ----------
+SAVE_BTN_HTML = """
+<button type="button" class="save" id="save">
+  <span class="face"><span class="ring" aria-hidden="true"></span><span id="text" aria-live="polite"></span></span>
+</button>
+"""
+
+SAVE_BTN_CSS = """
+/* 全体で52px (隣のボタンと同じ)。上の面 (.face) 47px + 下に見える側面 5px。押すと面が側面の分だけ沈む */
+.save {
+    display: block; width: 100%; height: 52px; padding: 0 0 5px; border: none; border-radius: 12px; cursor: pointer;
+    background: #3f2d1c; color: #ffffff; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+}
+.face {
+    height: 47px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px;
+    background: #6e5236; font-size: 14.4px; font-weight: 800; line-height: 1.2; white-space: nowrap;
+    transition: transform 0.12s ease-out;
+}
+.save:active:not(:disabled) .face, .save.busy .face { transform: translateY(5px); background: #5f462e; transition-duration: 0.03s; }
+.save:focus-visible { outline: 2px solid #6e5236; outline-offset: 2px; }
+/* まだ押せないとき: ほかのボタンと同じ点線枠で、平らにする */
+.save:disabled:not(.busy) { padding: 0; background: #d9d0ca; color: #4f4540; border: 1px dashed #a89b93; cursor: not-allowed; }
+.save:disabled:not(.busy) .face { height: 50px; background: none; }
+.save.busy { cursor: progress; }
+.ring {
+    display: none; flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.35); border-top-color: #ffffff; animation: spin 0.8s linear infinite;
+}
+.save.busy .ring { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .face { transition: none; } .ring { animation-duration: 2s; } }
+"""
+
+SAVE_BTN_JS = """
+export default function (component) {
+    const { data, parentElement, setTriggerValue } = component;
+    const btn = parentElement.querySelector("#save"), text = parentElement.querySelector("#text");
+
+    const show = (busy) => {
+        btn.classList.toggle("busy", busy);
+        btn.disabled = busy || data.disabled;
+        btn.setAttribute("aria-busy", String(busy));
+        text.textContent = busy ? "保存中…" : "保存して次へ";
+    };
+    // btn.sent = 押したときの受付番号。サーバーが受け付けると data.seq が変わるので、
+    // それまではブラウザ側で、そのあとは data.busy でリングを出す
+    if (btn.sent !== undefined && btn.sent !== data.seq) {
+        btn.sent = undefined;
+        clearTimeout(btn.timer);
+    }
+    show(data.busy || btn.sent !== undefined);
+
+    btn.ontouchstart = () => {};   // iPhone で :active (沈む動き) を効かせるため
+    btn.onclick = () => {
+        if (btn.disabled) return;
+        btn.sent = data.seq;
+        show(true);
+        // 通信が切れていて受け付けられなかったとき、回り続けないように戻す
+        btn.timer = setTimeout(() => { btn.sent = undefined; show(data.busy); }, 30000);
+        setTriggerValue("pressed", true);
+    };
+}
+"""
+
+_save_button = st.components.v2.component("pine_save_button", html=SAVE_BTN_HTML, css=SAVE_BTN_CSS, js=SAVE_BTN_JS)
+
+
+def _request_save(kind):
+    """保存を受け付ける (ボタンの callback)。kind = "next" (保存して次へ) / "reset" (保存して空席に)。保存は page_input で行う"""
+    ss = st.session_state
+    if kind == "next" and not ss["btn_save_next"].pressed:
+        return
+    ss["save_request"] = kind
+    ss["save_seq"] = ss.get("save_seq", 0) + 1
+
+
 def _recent_names(df_games):
     """その対局に出た人を、最後に打ったのが新しい順に返す"""
     if df_games is None or df_games.empty:
@@ -1968,6 +2050,8 @@ def page_input():
     ss = st.session_state
     ss.setdefault("input_round", 0)   # 保存のたびに+1 → 着順ボタンをリセット
     ss.setdefault("cur_table", 1)
+    save_request = ss.pop("save_request", None)   # この実行で保存するか ("next" / "reset")
+    save_notice = ss.pop("save_notice", None)     # 直前の保存ができなかったときのお知らせ
 
     today = get_today_logical_date()
     fees = load_fee_collections()
@@ -1983,9 +2067,11 @@ def page_input():
             _clear_seats(pending["table"])
 
     # 直前の保存結果 (rerun後に表示する)
+    # 場所を固定する。出入りで下の部品の位置がずれると、保存ボタンが作り直されてリングが途切れる
+    flash_slot = st.empty()
     flash = ss.pop("input_flash", None)
     if flash:
-        st.success(flash)
+        flash_slot.success(flash)
 
     # 上のカードと選手チップは、下で名前・着順が決まってから中身を入れる
     sum_slot = st.empty()
@@ -2137,24 +2223,31 @@ def page_input():
 
     # --- 操作ボタン (画面の下に固定。CSS は .st-key-action_bar) ---
     games_here = tstat.get(table_no, {}).get("games", 0)
+    saving = save_request if can_save else None
     with st.container(key="action_bar"):
+        notice_slot = st.empty()   # 場所を固定 (お知らせの有無で下のボタンが作り直されないように)
+        if save_notice:
+            (notice_slot.error if save_notice[0] == "error" else notice_slot.warning)(save_notice[1])
         st.markdown(_html(f'<div class="bar-target">入力先 {table_tag_html(table_no)}'
                           f'<span>セット{int(set_no)}・{games_here + 1}回目</span></div>'),
                     unsafe_allow_html=True)
         c_clear, c_next, c_end = st.columns([1, 1.45, 1.45])
         with c_clear:
             st.button("クリア", use_container_width=True, on_click=_clear_seats, args=(table_no,),
-                      disabled=not any(names_sel), help="この卓を全員空席に戻します", key="btn_clear")
+                      disabled=bool(saving) or not any(names_sel), help="この卓を全員空席に戻します", key="btn_clear")
         with c_next:
-            save_continue = st.button("保存して次へ", type="primary", disabled=not can_save,
-                                      use_container_width=True, key="btn_save_next",
-                                      help="同じメンバーのまま次の回へ")
+            # 同じメンバーのまま次の回へ
+            _save_button(key="btn_save_next", on_pressed_change=lambda: _request_save("next"),
+                         data={"disabled": bool(saving) or not can_save, "busy": saving == "next",
+                               "seq": ss.get("save_seq", 0)})
         with c_end:
-            save_reset = st.button("保存して空席に", disabled=not can_save,
-                                   use_container_width=True, key="btn_save_reset",
-                                   help="保存して、この卓を空席に戻します")
+            st.button("保存して空席に", disabled=bool(saving) or not can_save,
+                      use_container_width=True, key="btn_save_reset",
+                      on_click=_request_save, args=("reset",),
+                      help="保存して、この卓を空席に戻します")
 
-    if (save_continue or save_reset) and can_save:
+    # 保存する。終わったら (できなかったときも) 必ず st.rerun() して、ボタンの「保存中」を元に戻す
+    if saving:
         if use_custom_dt:
             dt_str = f"{input_date.strftime('%Y-%m-%d')} {input_time.strftime('%H:%M:%S')}"
         else:
@@ -2164,7 +2257,7 @@ def page_input():
         last = ss.get("input_last_saved")
         if last and last[0] == signature and time.time() - last[1] < 15:
             # ボタンの二度押し対策
-            st.warning("同じ内容を保存したばかりなので、二重登録を防ぐため保存しませんでした。")
+            ss["save_notice"] = ("warning", "同じ内容を保存したばかりなので、二重登録を防ぐため保存しませんでした。")
         else:
             row = {
                 "TableNo": int(table_no), "SetNo": int(set_no),
@@ -2174,7 +2267,7 @@ def page_input():
                 row[f"{s}さん"] = seat_info[s]["name"]
                 row[f"{s}タイプ"] = seat_info[s]["type"]
                 row[f"{s}着順"] = int(ranks[s])
-            with st.spinner("保存中..."):
+            with (st.spinner("保存中...") if saving == "reset" else nullcontext()):
                 ok, saved_no, err = append_score_row(row)
             if ok:
                 ss["input_last_saved"] = (signature, time.time())
@@ -2182,10 +2275,10 @@ def page_input():
                 result = " → ".join(seat_info[s]["name"] for s in order)
                 ss["input_flash"] = f"{table_mark(table_no)} {int(table_no)}卓に保存しました：{result}"
                 ss["input_round"] += 1
-                ss["input_pending_reset"] = {"table": int(table_no), "seats": bool(save_reset)}
-                st.rerun()
+                ss["input_pending_reset"] = {"table": int(table_no), "seats": saving == "reset"}
             else:
-                st.error(f"保存に失敗しました（もう一度押してください）: {err}")
+                ss["save_notice"] = ("error", f"保存に失敗しました（もう一度押してください）: {err}")
+        st.rerun()
 
     # --- ゲーム代 (集めると着順表に区切りが入る) ---
     open_fee = render_fee_collect_section(df_all, fees, int(table_no), today)
