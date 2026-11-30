@@ -1533,7 +1533,11 @@ NAME_SHEET_HTML = """
     </div>
     <input class="search" id="search" type="text" placeholder="名前で絞り込む" aria-label="名前で絞り込む"
            autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
-    <div class="list" id="list"></div>
+    <div class="tabs" id="tabs" role="group" aria-label="タイプで絞り込む">
+      <div class="tab-row" id="tab-row"></div>
+      <div class="tab-row thumb" id="thumb" aria-hidden="true"></div>
+    </div>
+    <div class="pages" id="pages"></div>
   </div>
 </dialog>
 """
@@ -1578,8 +1582,35 @@ button:focus-visible, .search:focus-visible { outline: 2px solid #6e5236; outlin
     background: #f8f6f5; color: #2b2422; border: 1px solid #a89b93; border-radius: 10px;
 }
 .search::placeholder { color: #62574f; opacity: 1; }
-.list {
-    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+/* タイプの切り替えバー。白文字・こげ茶の層 (.thumb) を同じ位置に重ね、見える範囲 (clip-path) だけを
+   一覧のスライドに合わせて動かす。動いている途中でも、文字はどの位置でも読める */
+.tabs {
+    flex: none; position: relative; margin-bottom: 6px; border-radius: 12px; overflow: hidden;
+    background: #d9d0ca; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.tab-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.tab-row.thumb {
+    position: absolute; inset: 0; pointer-events: none; background: #6e5236;
+    clip-path: inset(3px calc(100% - (var(--pos, 0) + 1) * 100% / var(--n, 5) + 3px) 3px calc(var(--pos, 0) * 100% / var(--n, 5) + 3px) round 9px);
+}
+.tab {
+    min-height: 48px; padding: 4px 0; border: none; border-radius: 12px; background: none; color: #2b2422; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: inherit; font-size: clamp(11px, 3.2vw, 14px); font-weight: 800; line-height: 1.3; white-space: nowrap; letter-spacing: -0.03em;
+}
+.tab small { font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.tab:focus-visible { outline-offset: -3px; }
+.thumb .tab { color: #ffffff; }
+
+/* タイプごとの一覧を横に並べ、左右にスライドすると1枚ずつ止まる */
+.pages {
+    flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none;
+}
+.pages::-webkit-scrollbar { display: none; }
+.page {
+    flex: 0 0 100%; min-width: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch;
+    scroll-snap-align: start; scroll-snap-stop: always;
     padding: 2px 2px calc(16px + env(safe-area-inset-bottom));
 }
 .group { font-size: 13px; font-weight: 800; color: #62574f; margin: 10px 0 6px; }
@@ -1604,7 +1635,8 @@ const norm = (t) => t.normalize("NFKC").toLowerCase().replace(/\\s+/g, "")
 export default function (component) {
     const { data, parentElement, setTriggerValue } = component;
     const $ = (id) => parentElement.querySelector("#" + id);
-    const sheet = $("sheet"), search = $("search"), list = $("list"), openBtn = $("open"), head = $("head");
+    const sheet = $("sheet"), search = $("search"), openBtn = $("open"), head = $("head");
+    const tabs = $("tabs"), tabRow = $("tab-row"), thumb = $("thumb"), pages = $("pages");
     const vv = window.visualViewport;
 
     const showValue = (name) => {
@@ -1618,7 +1650,7 @@ export default function (component) {
         showValue(name);
         setTriggerValue("picked", { name });
     };
-    const addGroup = (title, names) => {
+    const addGroup = (page, title, names) => {
         if (!names.length) return;
         const h = document.createElement("div");
         h.className = "group";
@@ -1639,26 +1671,96 @@ export default function (component) {
             b.onclick = () => pick(n);
             grid.appendChild(b);
         }
-        list.append(h, grid);
+        page.append(h, grid);
+    };
+    const addNone = (page, text) => {
+        const d = document.createElement("div");
+        d.className = "none";
+        d.textContent = text;
+        page.appendChild(d);
     };
     const draw = () => {
         const q = norm(search.value);
-        list.replaceChildren();
-        if (q) {
-            const hit = data.names.filter((n) => norm(n).includes(q));
-            addGroup("見つかった人 " + hit.length + "人", hit);
-            if (!hit.length) {
-                const d = document.createElement("div");
-                d.className = "none";
-                d.textContent = "見つかりません。初めての人は「新規登録」タブで登録してください。";
-                list.appendChild(d);
+        const hits = q ? data.names.filter((n) => norm(n).includes(q)) : data.names;
+        const recent = new Set(data.recent);
+        data.tabs.forEach((tab, i) => {
+            const page = pages.children[i];
+            const ok = (n) => !tab.type || data.types[n] === tab.type;
+            const names = hits.filter(ok);
+            for (const row of [tabRow, thumb]) row.children[i].lastChild.textContent = names.length + "人";
+            page.replaceChildren();
+            if (q) {
+                addGroup(page, "見つかった人", names);
+                if (!hits.length) addNone(page, "見つかりません。初めての人は「新規登録」タブで登録してください。");
+                else if (!names.length) addNone(page, tab.label + "には見つかりません。ほかのタイプに " + hits.length + "人 います。");
+            } else {
+                const now = data.recent.filter(ok);
+                addGroup(page, "今日打った人", now);
+                addGroup(page, now.length ? "ほかの人" : "全員", names.filter((n) => !recent.has(n)));
+                if (!names.length) addNone(page, tab.label + "の人はいません。");
             }
-        } else {
-            const recent = new Set(data.recent);
-            addGroup("今日打った人", data.recent);
-            addGroup(recent.size ? "ほかの人" : "全員", data.names.filter((n) => !recent.has(n)));
-        }
+        });
+        mark(true);
     };
+
+    // ---- タイプの切り替え: 今どの一覧が見えているかは、横スクロールの位置だけで決める ----
+    const last = data.tabs.length - 1;
+    const pos = () => Math.min(last, Math.max(0, pages.clientWidth ? pages.scrollLeft / pages.clientWidth : 0));
+    let current = -1;
+    const mark = (force) => {
+        thumb.style.setProperty("--pos", pos());
+        const i = Math.round(pos());
+        if (i === current && !force) return;
+        current = i;
+        [...tabRow.children].forEach((t, j) => t.setAttribute("aria-pressed", String(j === i)));
+        // 見えていない一覧の名前には、Tab キーや読み上げで移動しないように
+        [...pages.children].forEach((pg, j) => {
+            pg.setAttribute("aria-hidden", String(j !== i));
+            pg.querySelectorAll("button").forEach((b) => { b.tabIndex = j === i ? 0 : -1; });
+        });
+    };
+    const goTo = (i) => {
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        pages.scrollTo({ left: i * pages.clientWidth, behavior: calm ? "auto" : "smooth" });
+    };
+    if (pages.children.length !== data.tabs.length) {
+        thumb.style.setProperty("--n", data.tabs.length);
+        for (const row of [tabRow, thumb]) {
+            row.replaceChildren(...data.tabs.map((tab) => {
+                const t = document.createElement(row === tabRow ? "button" : "div");
+                if (row === tabRow) t.type = "button";
+                t.className = "tab";
+                t.append(tab.label, document.createElement("small"));
+                return t;
+            }));
+        }
+        pages.replaceChildren(...data.tabs.map(() => {
+            const pg = document.createElement("div");
+            pg.className = "page";
+            return pg;
+        }));
+    }
+    pages.onscroll = () => mark(false);
+    [...tabRow.children].forEach((t, i) => { t.onclick = () => goTo(i); });   // キーボード・読み上げ用
+    // バーは押しても、指でなぞっても切り替わる
+    let dragTab = null;
+    const tabAt = (x) => {
+        const r = tabs.getBoundingClientRect();
+        return Math.min(last, Math.max(0, Math.floor((x - r.left) / r.width * data.tabs.length)));
+    };
+    tabs.onpointerdown = (e) => {
+        dragTab = tabAt(e.clientX);
+        tabs.setPointerCapture(e.pointerId);
+        goTo(dragTab);
+    };
+    tabs.onpointermove = (e) => {
+        if (dragTab === null || tabAt(e.clientX) === dragTab) return;
+        dragTab = tabAt(e.clientX);
+        goTo(dragTab);
+    };
+    tabs.onpointerup = tabs.onpointercancel = () => { dragTab = null; };
+    const toTop = () => { for (const pg of pages.children) pg.scrollTop = 0; };
+
     // キーボードが出たら、その上にシートを置き直す (iPhone は画面の高さが変わらないため)
     const fit = () => {
         if (!vv || !sheet.isConnected) return;
@@ -1679,11 +1781,13 @@ export default function (component) {
         fit();
         if (vv) { vv.onresize = fit; vv.onscroll = fit; }
         sheet.showModal();
-        list.scrollTop = 0;
+        pages.scrollLeft = 0;   // いつも「すべて」から始める
+        toTop();
+        mark(true);
     };
     sheet.onclose = () => { if (vv) { vv.onresize = null; vv.onscroll = null; } };
     sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };   // 外側 (暗いところ) をタップ
-    search.oninput = () => { draw(); list.scrollTop = 0; };
+    search.oninput = () => { draw(); toTop(); };
     search.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) search.blur(); };
     $("close").onclick = () => sheet.close();
     $("clear").onclick = () => pick("");
@@ -1712,10 +1816,11 @@ export default function (component) {
 _name_sheet = st.components.v2.component("pine_name_sheet", html=NAME_SHEET_HTML, css=NAME_SHEET_CSS, js=NAME_SHEET_JS)
 
 
-def name_picker(label, names, state_key, recent=(), taken=None, can_clear=True):
+def name_picker(label, names, state_key, name_types, recent=(), taken=None, can_clear=True):
     """
     名前の欄 (押すとボトムシートが開く)。選んだ名前は session_state[state_key] に入る (空席なら None)。
     state_key はウィジェットのキーではないので、いつ書き換えてもよく、その値がそのまま画面に出る。
+    name_types = {名前: タイプ} (シートの中でタイプごとに絞り込むため。無い人は名前から推測)
     recent = 先に出す人 (今日打った人)、taken = {名前: ほかの席} (印を付けるだけで、選ぶことはできる)
     """
     ss = st.session_state
@@ -1731,6 +1836,8 @@ def name_picker(label, names, state_key, recent=(), taken=None, can_clear=True):
     _name_sheet(
         key=comp_key, on_picked_change=_on_pick,
         data={"label": label, "value": value, "names": list(names),
+              "types": {n: name_types.get(n) or _guess_type_from_name(n) for n in names},
+              "tabs": [{"type": "", "label": "すべて"}] + [{"type": t, "label": TYPE_LABELS[t]} for t in TYPE_BUTTON_ORDER],
               "recent": [n for n in recent if n in known], "taken": taken or {}, "can_clear": can_clear},
     )
     return value
@@ -1925,12 +2032,14 @@ def page_input():
     _step_label("メンバー", "席を押すと名前の一覧が出ます")
     seat_info = {}
     recent = _recent_names(df_today)
+    # 名前の一覧をタイプで絞り込むときも、選んだときに自動で入るタイプと同じ決め方にする
+    name_types = {n: resolve_player_type(n, member_type, last_types)[0] for n in member_names}
     for seat in SEATS:
         if ss.get(_seat_key(table_no, seat)) not in member_names:
             ss[_seat_key(table_no, seat)] = None      # 未選択、またはシートから消えた名前
     for seat in SEATS:
         sel_name = name_picker(
-            SEAT_LABELS[seat], member_names, _seat_key(table_no, seat), recent=recent,
+            SEAT_LABELS[seat], member_names, _seat_key(table_no, seat), name_types, recent=recent,
             taken={ss[_seat_key(table_no, x)]: SEAT_LABELS[x] for x in SEATS
                    if x != seat and ss[_seat_key(table_no, x)]},
         )
@@ -2087,7 +2196,7 @@ def page_input():
         _step_label(f"{table_mark(table_no)} {int(table_no)}卓の今日の記録", f"{len(df_tbl)}回")
         _render_table(df_tbl.reset_index(drop=True), get_fee_cuts(fees, table_no))
         render_fix_section(df_tbl, fees, closings_today=get_day_closings(load_closings(), today),
-                           table_no=int(table_no), member_names=member_names)
+                           table_no=int(table_no), member_names=member_names, name_types=name_types)
 
     # --- 上のカード・選手チップの中身 (ここまでで分かった内容で描く) ---
     fee_txt = f"未集金 {open_fee}枚" if open_fee else "未集金なし"
@@ -2129,7 +2238,7 @@ def _int_rank(v):
         return None
 
 
-def render_fix_section(df_tbl, fees, closings_today, table_no, member_names):
+def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, name_types):
     """
     「まちがいを直す」: この卓の今日の回を選んで、着順 (と名前・タイプ・備考) を直す、または消す。
     シートは、その回の行の変わったセルだけを書き換える (GameNo で行を探す)。
@@ -2198,7 +2307,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names):
                 if cur_name[s] and cur_name[s] not in opts:
                     opts = [cur_name[s]] + opts
                 new_name[s] = name_picker(
-                    SEAT_LABELS[s], opts, f"fix_{gno}_name_{s}", recent=_recent_names(df_tbl), can_clear=False,
+                    SEAT_LABELS[s], opts, f"fix_{gno}_name_{s}", name_types, recent=_recent_names(df_tbl), can_clear=False,
                     taken={ss[f"fix_{gno}_name_{x}"]: SEAT_LABELS[x] for x in SEATS if x != s})
                 new_type[s] = st.segmented_control(
                     f"{s}席のタイプ", TYPE_BUTTON_ORDER, format_func=lambda t: TYPE_LABELS[t],
