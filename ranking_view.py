@@ -2688,7 +2688,7 @@ def render_closing_section(df_day, closings, target_date, editable=True):
     _step_label("締め（タイプ別のトップ回数）", "全卓の合計")
     msg = ss.pop("close_flash", None)
     if msg and editable:
-        st.success(msg)
+        st.toast(msg, icon="✅")
 
     if day:
         status = f"✅ 1日締め {_hhmm(day['日時'])}"
@@ -2915,7 +2915,7 @@ def page_register():
         ss["reg_similar_ok"] = False
     msg = ss.pop("reg_flash", None)
     if msg:
-        st.success(msg)
+        st.toast(msg, icon="✅")
 
     df_mem = _get_all_or_stop()[SHEET_MEMBER]
     names, _ = load_members()
