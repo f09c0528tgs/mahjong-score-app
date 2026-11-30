@@ -261,6 +261,24 @@ button[data-testid^="stNumberInputStep"]:disabled { color: #9a8f88 !important; }
 [data-testid="stAlertContentError"], [data-testid="stAlertContentError"] * { color: #74221c !important; }
 hr { border-color: var(--border) !important; }
 
+/* 保存などの結果のトースト: 画面の上の中央に、上から下りてくる (Streamlit の標準は右上) */
+[data-testid="stToastContainer"] {
+    top: calc(12px + env(safe-area-inset-top, 0px)) !important; left: 0 !important; right: 0 !important; bottom: auto !important;
+    width: 100% !important; margin: 0 !important; padding: 0 12px !important; box-sizing: border-box !important;
+    align-items: center !important; pointer-events: none;
+}
+[data-testid="stToast"] {
+    width: 100% !important; max-width: 480px !important; margin: 0 0 8px !important; box-sizing: border-box !important;
+    background: #e3eee5 !important; color: #1c4a31 !important;
+    border: 1px solid #24633f !important; border-radius: var(--radius) !important;
+    box-shadow: 0 8px 24px rgba(43, 36, 34, 0.28) !important; pointer-events: auto;
+    animation: toast-down 0.3s ease-out;
+}
+[data-testid="stToast"] * { color: #1c4a31 !important; }
+[data-testid="stToast"] p { font-size: 15px !important; font-weight: 700 !important; line-height: 1.5 !important; overflow-wrap: anywhere; }
+@keyframes toast-down { from { transform: translateY(calc(-100% - 24px)); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { [data-testid="stToast"] { animation: none; } }
+
 /* ---------- 上のカード (モックの「合計」の枠) ---------- */
 .sum-card {
     display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem;
@@ -2109,12 +2127,11 @@ def page_input():
         if pending.get("seats"):
             _clear_seats(pending["table"])
 
-    # 直前の保存結果 (rerun後に表示する)
-    # 場所を固定する。出入りで下の部品の位置がずれると、保存ボタンが作り直されてリングが途切れる
-    flash_slot = st.empty()
+    # 直前の保存結果 (rerun後に、画面の上からトーストで出す。CSS は [data-testid="stToastContainer"])
+    # トーストは本文とは別の場所に描かれるので、下の部品の位置はずれない (保存ボタンのリングも途切れない)
     flash = ss.pop("input_flash", None)
     if flash:
-        flash_slot.success(flash)
+        st.toast(flash, icon="✅")
 
     # 上のカードと選手チップは、下で名前・着順が決まってから中身を入れる
     sum_slot = st.empty()
@@ -2310,7 +2327,7 @@ def page_input():
                 ss["input_last_saved"] = (signature, time.time())
                 order = sorted(SEATS, key=lambda s: ranks[s])
                 result = " → ".join(seat_info[s]["name"] for s in order)
-                ss["input_flash"] = f"{table_mark(table_no)} {int(table_no)}卓に保存しました：{result}"
+                ss["input_flash"] = f"{table_mark(table_no)} {int(table_no)}卓に保存しました  \n{result}"   # 行末の空白2つで改行
                 ss["input_round"] += 1
                 ss["input_pending_reset"] = {"table": int(table_no), "seats": saving == "reset"}
             else:
