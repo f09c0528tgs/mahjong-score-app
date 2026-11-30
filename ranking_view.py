@@ -272,7 +272,8 @@ hr { border-color: var(--border) !important; }
 .sum-value small { font-size: 0.72rem; color: var(--text-muted); }
 
 /* ---------- 選手チップ ---------- */
-.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0.15rem 0 0.5rem; }
+/* minmax(0, 1fr): ただの 1fr だと、長い名前の席だけ幅が広がる */
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0.15rem 0 0.5rem; }
 .chip {
     position: relative; background: var(--key); border-radius: var(--radius);
     padding: 0.5rem 0.3rem 0.45rem; text-align: center; min-height: 58px;
@@ -280,7 +281,8 @@ hr { border-color: var(--border) !important; }
 }
 .chip-seat { font-size: 0.66rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; }
 .chip-name { font-size: 0.92rem; font-weight: 800; color: var(--text-primary); line-height: 1.25;
-             overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+             overflow: hidden; overflow-wrap: anywhere;   /* 長い名前は2行まで。入らない分は「…」 */
+             display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .chip-sub { font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); margin-top: 1px; }
 .chip.empty .chip-name { color: #6d625c; font-weight: 700; }
 .chip.done { background: #e2dcd9; }
