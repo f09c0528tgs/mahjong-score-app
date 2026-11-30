@@ -1511,8 +1511,240 @@ def table_tag_html(t, extra=""):
     return f'<span class="tbl-tag" style="background:{table_color(t)}">{int(t)}卓{extra}</span>'
 
 
+# ---------- 名前を選ぶボトムシート ----------
+# 開閉・絞り込みはブラウザの中だけで行い (通信なし)、名前を選んだときだけ Python に知らせる。
+# <dialog> の showModal() は必ず最前面に出るので、下に固定した操作ボタンにも隠れない。
+NAME_SHEET_HTML = """
+<div class="field">
+  <div class="label" id="label"></div>
+  <button type="button" class="open" id="open" aria-haspopup="dialog"><span id="value"></span><span class="arrow" aria-hidden="true">▾</span></button>
+</div>
+<dialog class="sheet" id="sheet" aria-labelledby="title">
+  <div class="panel">
+    <div class="head" id="head">
+      <div class="grip" aria-hidden="true"></div>
+      <div class="head-row">
+        <div class="title" id="title" tabindex="-1" autofocus></div>
+        <button type="button" class="text-btn" id="clear">空席にする</button>
+        <button type="button" class="text-btn" id="close" aria-label="閉じる">✕</button>
+      </div>
+    </div>
+    <input class="search" id="search" type="text" placeholder="名前で絞り込む" aria-label="名前で絞り込む"
+           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    <div class="list" id="list"></div>
+  </div>
+</dialog>
+"""
+
+NAME_SHEET_CSS = """
+* { box-sizing: border-box; }
+button, input { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.field, .sheet { font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; color: #2b2422; }
+.label { font-size: 14px; margin-bottom: 4px; }
+.open {
+    width: 100%; min-height: 48px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #f8f6f5; color: #2b2422; border: 1px solid #dcd5d2; border-radius: 10px;
+    font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+}
+.open.empty { color: #62574f; font-weight: 400; }
+.open:active { background: #efe9e6; }
+.arrow { color: #62574f; flex: none; }
+button:focus-visible, .search:focus-visible { outline: 2px solid #6e5236; outline-offset: 1px; }
+
+.sheet {
+    position: fixed; inset: auto 0 var(--kb, 0px) 0; margin: 0 auto; padding: 0; border: none;
+    width: 100%; max-width: 560px; height: min(78dvh, var(--vvh, 100dvh)); max-height: none;
+    background: #e9e4e2; border-radius: 18px 18px 0 0; overflow: hidden;
+}
+.sheet[open] { animation: up 0.2s ease-out; }
+.sheet::backdrop { background: rgba(43, 36, 34, 0.45); }
+@keyframes up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+.panel { height: 100%; display: flex; flex-direction: column; padding: 0 16px; }
+.head { flex: none; touch-action: none; padding: 8px 0; }
+.grip { width: 40px; height: 5px; border-radius: 99px; background: #a89b93; margin: 0 auto 6px; }
+.head-row { display: flex; align-items: center; gap: 8px; }
+.title { flex: 1; font-size: 17px; font-weight: 800; outline: none; }
+.text-btn {
+    min-height: 44px; min-width: 44px; padding: 0 12px; border: none; border-radius: 10px; cursor: pointer;
+    background: #d9d0ca; color: #2b2422; font-size: 14px; font-weight: 700;
+}
+.text-btn[hidden] { display: none; }
+/* 16px より小さいと iPhone で入力時に画面が拡大される */
+.search {
+    flex: none; width: 100%; height: 48px; padding: 0 14px; margin-bottom: 8px; font-size: 16px;
+    background: #f8f6f5; color: #2b2422; border: 1px solid #a89b93; border-radius: 10px;
+}
+.search::placeholder { color: #62574f; opacity: 1; }
+.list {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 2px 2px calc(16px + env(safe-area-inset-bottom));
+}
+.group { font-size: 13px; font-weight: 800; color: #62574f; margin: 10px 0 6px; }
+.group:first-child { margin-top: 2px; }
+.names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.name {
+    min-height: 52px; padding: 6px 10px; border: 2px solid transparent; border-radius: 12px; cursor: pointer;
+    background: #f8f6f5; color: #2b2422; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;
+}
+.name:active { background: #efe9e6; }
+.name.selected { background: #6e5236; border-color: #caa073; color: #ffffff; }
+.name small { display: block; font-size: 12px; font-weight: 700; color: #62574f; }
+.name.selected small { color: #ffffff; }
+.none { padding: 24px 0; text-align: center; font-size: 15px; color: #62574f; line-height: 1.7; }
+"""
+
+NAME_SHEET_JS = """
+// 全角/半角・大文字/小文字・ひらがな/カタカナ・空白の違いを無視して比べる
+const norm = (t) => t.normalize("NFKC").toLowerCase().replace(/\\s+/g, "")
+    .replace(/[\\u30a1-\\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+export default function (component) {
+    const { data, parentElement, setTriggerValue } = component;
+    const $ = (id) => parentElement.querySelector("#" + id);
+    const sheet = $("sheet"), search = $("search"), list = $("list"), openBtn = $("open"), head = $("head");
+    const vv = window.visualViewport;
+
+    const showValue = (name) => {
+        $("value").textContent = name || "名前を選択";
+        openBtn.classList.toggle("empty", !name);
+        openBtn.setAttribute("aria-label", data.label + " " + (name || "名前を選択"));
+    };
+    const pick = (name) => {
+        sheet.close();
+        if (name === (data.value || "")) return;
+        showValue(name);
+        setTriggerValue("picked", { name });
+    };
+    const addGroup = (title, names) => {
+        if (!names.length) return;
+        const h = document.createElement("div");
+        h.className = "group";
+        h.textContent = title;
+        const grid = document.createElement("div");
+        grid.className = "names";
+        for (const n of names) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "name" + (n === data.value ? " selected" : "");
+            b.textContent = n;
+            if (n === data.value) b.setAttribute("aria-pressed", "true");
+            if (data.taken[n]) {
+                const s = document.createElement("small");
+                s.textContent = data.taken[n] + "で選択中";
+                b.appendChild(s);
+            }
+            b.onclick = () => pick(n);
+            grid.appendChild(b);
+        }
+        list.append(h, grid);
+    };
+    const draw = () => {
+        const q = norm(search.value);
+        list.replaceChildren();
+        if (q) {
+            const hit = data.names.filter((n) => norm(n).includes(q));
+            addGroup("見つかった人 " + hit.length + "人", hit);
+            if (!hit.length) {
+                const d = document.createElement("div");
+                d.className = "none";
+                d.textContent = "見つかりません。初めての人は「新規登録」タブで登録してください。";
+                list.appendChild(d);
+            }
+        } else {
+            const recent = new Set(data.recent);
+            addGroup("今日打った人", data.recent);
+            addGroup(recent.size ? "ほかの人" : "全員", data.names.filter((n) => !recent.has(n)));
+        }
+    };
+    // キーボードが出たら、その上にシートを置き直す (iPhone は画面の高さが変わらないため)
+    const fit = () => {
+        if (!vv || !sheet.isConnected) return;
+        sheet.style.setProperty("--kb", Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px");
+        sheet.style.setProperty("--vvh", (vv.height - 12) + "px");
+    };
+
+    $("label").textContent = data.label;
+    $("title").textContent = data.label + "の名前";
+    $("clear").hidden = !(data.can_clear && data.value);
+    showValue(data.value);
+    if (sheet.open) draw();
+
+    openBtn.onclick = () => {
+        search.value = "";
+        draw();
+        sheet.style.transform = "";
+        fit();
+        if (vv) { vv.onresize = fit; vv.onscroll = fit; }
+        sheet.showModal();
+        list.scrollTop = 0;
+    };
+    sheet.onclose = () => { if (vv) { vv.onresize = null; vv.onscroll = null; } };
+    sheet.onclick = (e) => { if (e.target === sheet) sheet.close(); };   // 外側 (暗いところ) をタップ
+    search.oninput = () => { draw(); list.scrollTop = 0; };
+    search.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) search.blur(); };
+    $("close").onclick = () => sheet.close();
+    $("clear").onclick = () => pick("");
+
+    // 上の部分を下に引っぱると閉じる
+    let startY = null;
+    head.onpointerdown = (e) => {
+        if (e.target.closest("button")) return;
+        startY = e.clientY;
+        head.setPointerCapture(e.pointerId);
+    };
+    head.onpointermove = (e) => {
+        if (startY !== null) sheet.style.transform = "translateY(" + Math.max(0, e.clientY - startY) + "px)";
+    };
+    head.onpointerup = (e) => {
+        if (startY === null) return;
+        const moved = e.clientY - startY;
+        startY = null;
+        sheet.style.transform = "";
+        if (moved > 80) sheet.close();
+    };
+    head.onpointercancel = () => { startY = null; sheet.style.transform = ""; };
+}
+"""
+
+_name_sheet = st.components.v2.component("pine_name_sheet", html=NAME_SHEET_HTML, css=NAME_SHEET_CSS, js=NAME_SHEET_JS)
+
+
+def name_picker(label, names, state_key, recent=(), taken=None, can_clear=True):
+    """
+    名前の欄 (押すとボトムシートが開く)。選んだ名前は session_state[state_key] に入る (空席なら None)。
+    state_key はウィジェットのキーではないので、いつ書き換えてもよく、その値がそのまま画面に出る。
+    recent = 先に出す人 (今日打った人)、taken = {名前: ほかの席} (印を付けるだけで、選ぶことはできる)
+    """
+    ss = st.session_state
+    comp_key = f"sheet_{state_key}"
+
+    def _on_pick():
+        picked = ss[comp_key].picked
+        if picked:
+            ss[state_key] = picked["name"] or None
+
+    value = ss.get(state_key)
+    known = set(names)
+    _name_sheet(
+        key=comp_key, on_picked_change=_on_pick,
+        data={"label": label, "value": value, "names": list(names),
+              "recent": [n for n in recent if n in known], "taken": taken or {}, "can_clear": can_clear},
+    )
+    return value
+
+
+def _recent_names(df_games):
+    """その対局に出た人を、最後に打ったのが新しい順に返す"""
+    if df_games is None or df_games.empty:
+        return []
+    df = df_games.sort_values([k for k in ["日時Obj", "GameNo"] if k in df_games.columns], ascending=False)
+    found = (str(r.get(f"{s}さん", "")).strip() for r in df.to_dict("records") for s in SEATS)
+    return list(dict.fromkeys(n for n in found if n))
+
+
 def _seat_key(table_no, seat):
-    """名前欄のキー。卓ごとに別にして、卓を切り替えても各卓のメンバーを覚えておく"""
+    """名前欄の値のキー。卓ごとに別にして、卓を切り替えても各卓のメンバーを覚えておく"""
     return f"sel_name_{int(table_no)}_{seat}"
 
 
@@ -1528,7 +1760,7 @@ def _table_mem(table_no):
 def _clear_seats(table_no):
     """
     その卓を全員空席にする (ボタンの on_click、またはウィジェットを描く前に呼ぶ)。
-    キーを del するだけだとブラウザ側の表示が残るので、値を None に明示的にセットする。
+    名前欄 (name_picker) は session_state の値をそのまま表示するので、None にすれば空に戻る。
     """
     for seat in SEATS:
         st.session_state[_seat_key(table_no, seat)] = None
@@ -1688,15 +1920,17 @@ def page_input():
                               f'<span>に入力します</span></div>'), unsafe_allow_html=True)
 
     # --- メンバー (卓ごとに覚えておく) ---
-    _step_label("メンバー", "文字を打つと絞り込めます")
+    _step_label("メンバー", "席を押すと名前の一覧が出ます")
     seat_info = {}
+    recent = _recent_names(df_today)
     for seat in SEATS:
-        k = _seat_key(table_no, seat)
-        if k not in ss and tmem["names"].get(seat) in member_names:
-            ss[k] = tmem["names"][seat]      # 別の卓から戻ってきたとき
-        sel_name = st.selectbox(
-            SEAT_LABELS[seat], member_names, index=None,
-            placeholder="名前を選択", key=k,
+        if ss.get(_seat_key(table_no, seat)) not in member_names:
+            ss[_seat_key(table_no, seat)] = None      # 未選択、またはシートから消えた名前
+    for seat in SEATS:
+        sel_name = name_picker(
+            SEAT_LABELS[seat], member_names, _seat_key(table_no, seat), recent=recent,
+            taken={ss[_seat_key(table_no, x)]: SEAT_LABELS[x] for x in SEATS
+                   if x != seat and ss[_seat_key(table_no, x)]},
         )
         tmem["names"][seat] = sel_name
         sel_type = None
@@ -1961,7 +2195,9 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names):
                 opts = list(member_names)
                 if cur_name[s] and cur_name[s] not in opts:
                     opts = [cur_name[s]] + opts
-                new_name[s] = st.selectbox(SEAT_LABELS[s], opts, key=f"fix_{gno}_name_{s}")
+                new_name[s] = name_picker(
+                    SEAT_LABELS[s], opts, f"fix_{gno}_name_{s}", recent=_recent_names(df_tbl), can_clear=False,
+                    taken={ss[f"fix_{gno}_name_{x}"]: SEAT_LABELS[x] for x in SEATS if x != s})
                 new_type[s] = st.segmented_control(
                     f"{s}席のタイプ", TYPE_BUTTON_ORDER, format_func=lambda t: TYPE_LABELS[t],
                     key=f"fix_{gno}_type_{s}", label_visibility="collapsed") or cur_type[s]

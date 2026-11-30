@@ -130,6 +130,10 @@ Google スプレッドシートへの接続設定は `.streamlit/secrets.toml` �
 4. **新規登録** (`page_register`) — 名前とタイプを入れて `members` シートに1人追加（`register_member()`）。末尾に `append_row` で**RAW**（書いたとおり。名前が式にならない・登録日が日付型にならない）。列はシートの見出しの並びに合わせる（本番は 名前, タイプ, 最大飜数, 役満回数, 登録日, …）。最大飜数・役満回数は 0、登録日は `YYYY-MM-DD`。保存直前に名前の列を最新で読み直し、同じ名前があれば止める。全角/半角・大文字/小文字・空白だけ違う似た名前（`_name_key()`）は警告し、「別の人なので登録する」にチェックしたときだけ登録できる。
 
 - `render_paper_sheet()` / `_render_table()` が表の描画。**メンバーが入れ替わったら名前の行を再挿入する**実装になっている。座席ごとに `mode()` で代表者を決める実装に戻すと、代走が入ったときに名前が消えるので戻さないこと。
+- **名前はボトムシートで選ぶ**（`name_picker()`。成績を付ける画面の3席と「まちがいを直す」の名前欄）。`st.components.v2.component`（HTML/CSS/JS は `NAME_SHEET_*`）で作った部品なので **Streamlit 1.51 以上が必要**（`requirements.txt` は `streamlit>=1.52`）。開閉・絞り込みはブラウザの中だけで行い（通信なし）、選んだときだけ `setTriggerValue("picked", {name})` で知らせる。空席にするときは `name` が空文字。`<dialog>` の `showModal()` を使うので、下に固定した操作ボタンより必ず前に出る。
+  - 選んだ名前は普通の session_state（`_seat_key()` / `fix_<GameNo>_name_<席>`）に入る。**ウィジェットのキーではない**ので、いつ書き換えてもよく、卓を切り替えても消えない。部品自身のキーは `sheet_<state_key>`。
+  - 一覧は「今日打った人」（`_recent_names()`、最後に打ったのが新しい順）→「ほかの人」（members シートの順）。ほかの席で選んだ人には印を付けるだけで、選ぶことはできる（重複は今までどおり下でエラーになる）。絞り込みは全角/半角・大文字/小文字・ひらがな/カタカナ・空白の違いを無視する（漢字の読みでは探せない）。
+  - 部品の中は Shadow DOM なので `CUSTOM_CSS` は効かない。色を変えるときは `NAME_SHEET_CSS` も直すこと。開いたときに検索欄へ自動でフォーカスしない（キーボードで一覧が隠れるため）。
 - 名前を選ぶとタイプが自動で選ばれる（`resolve_player_type()`）。優先順は `members` シートのタイプ → その人の前回の対局のタイプ（`get_last_played_types()`）→ 名前から推測（`_guess_type_from_name()`）。画面の表示名は A客 / B客 / Aスタッフ / Bスタッフ だが、保存する値は `A客`/`B客`/`AS`/`BS` のまま。
 - 入力アプリにも `_normalize_play_type()` があり、メインアプリの同名関数と同じルール。片方を直したらもう片方も直すこと。
 - **ゲーム代を集める**（`render_fee_collect_section()` → `collect_game_fee()`）: 押すと `fee_collections` に1行追記し、着順表がそこで区切られる。区切りは**卓ごと**で、「前回の集金の次の局〜今回の `LastGameNo`」が1区切り（`get_fee_cuts()` / `_render_table()` の `_sec`）。区切りごとにトップ回数×`GAME_FEE_TABLE` で枚数と内訳を出す（`calc_game_fee()`）。表示は毎回対局データから計算し直し、シートの「枚数」「内訳」は記録用。`GAME_FEE_TABLE` はメインアプリと同じ値を重複して持っているので、変えるときは両方直すこと。
@@ -144,7 +148,7 @@ Google スプレッドシートへの接続設定は `.streamlit/secrets.toml` �
 - **操作ボタンは画面の下に固定**（`st.container(key="action_bar")`、[クリア][保存して次へ][保存して空席に]）。Streamlit は `st.container` を同じ高さの `stLayoutWrapper` で包むので、`position: sticky` はその外側（`[data-testid="stLayoutWrapper"]:has(> .st-key-action_bar)`）に付けている。中の要素に付けても固定されない。
 - **ボタンの CSS は `.stButton button`（子孫）で書く**。`help=` を付けたボタンは間にツールチップ用の要素が入るので、`.stButton > button` だと当たらない。
 - **押しやすさ**: タイプ・着順のボタン (`st.segmented_control`) は、離れた平らなキーとして横幅いっぱいに並べている（着順は `st.container(key="rank_area")` 内で高さ64px）。Streamlit はボタン群の内側の div に `max-width: fit-content` を付けるので、`[data-testid="stButtonGroup"] > div` の `max-width: none` を消すと幅いっぱいにならない。セット、下の操作ボタン、集金の確認ボタンはスマホでも横並び（`.st-key-table_set` / `.st-key-action_bar` / `.st-key-fee_confirm`）。
-- **2卓以上**: 卓は上の切り替えボタン（`st.container(key="table_pick_area")`、今日立っている卓＋「＋次の卓」）で選ぶ。卓ごとに色と印（`TABLE_MARKS` / `TABLE_COLORS`）を決めてあり、上のカード・下の「入力先」・着順表の見出しで同じ色を使う。**名前・セット・手で変えたタイプは卓ごとに覚える**（名前欄のキーは `sel_name_<卓>_<席>`、控えは `_table_mem()`）。Streamlit は画面に出ていない入力欄の値を捨てるので、別の卓から戻ったときは控えから戻している。選んだ人がほかの卓の最後の局（`get_table_status()`）や、ほかの卓の入力欄にもいると警告を出す（保存は止めない）。
+- **2卓以上**: 卓は上の切り替えボタン（`st.container(key="table_pick_area")`、今日立っている卓＋「＋次の卓」）で選ぶ。卓ごとに色と印（`TABLE_MARKS` / `TABLE_COLORS`）を決めてあり、上のカード・下の「入力先」・着順表の見出しで同じ色を使う。**名前・セット・手で変えたタイプは卓ごとに覚える**（名前は `sel_name_<卓>_<席>` にそのまま残る。控えは `_table_mem()`）。Streamlit は画面に出ていないウィジェットの値を捨てるので、セットとタイプは、別の卓から戻ったときに控えから戻している。選んだ人がほかの卓の最後の局（`get_table_status()`）や、ほかの卓の入力欄にもいると警告を出す（保存は止めない）。
 - 卓番が同じ日時の局は GameNo（入力順）で並べる。着順表も区切り→セット→日時→GameNo の順。（メインアプリの着順表も セット→日時→GameNo の順にそろえてある）
 - 着順表の名前行は、名前**かタイプ**が前の局と変わったら出し直す（同じ人でも途中でタイプを変えたら分かるように。両アプリ同じ）。
 - **着順は席ごとに 1着/2着/3着 をタップ**（`st.segmented_control`、キーは `rank_<卓>_<回>_<3人>_<席>`）。`_on_rank_change()`（on_change）で、同じ着順をほかの席に付けたら**入れ替え**、2人決まったら**残り1人を自動で入れる**。ウィジェットの値を書き換えるのは on_change の中だけ（描いたあとに書き換えるとエラー）。
