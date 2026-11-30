@@ -8,7 +8,6 @@
 """
 
 import bisect
-from contextlib import nullcontext
 from html import escape as html_escape
 import re
 import time
@@ -1848,7 +1847,7 @@ def name_picker(label, names, state_key, name_types, recent=(), taken=None, can_
     return value
 
 
-# ---------- 「保存して次へ」ボタン (押すと沈み、保存が終わるまで中でリングが回る) ----------
+# ---------- 「保存して次へ」「保存して空席に」ボタン (押すと沈み、保存が終わるまで中でリングが回る) ----------
 SAVE_BTN_HTML = """
 <button type="button" class="save" id="save">
   <span class="face"><span class="ring" aria-hidden="true"></span><span id="text" aria-live="polite"></span></span>
@@ -1856,7 +1855,7 @@ SAVE_BTN_HTML = """
 """
 
 SAVE_BTN_CSS = """
-/* 全体で52px (隣のボタンと同じ)。上の面 (.face) 47px + 下に見える側面 5px。押すと面が側面の分だけ沈む */
+/* 全体で52px (「クリア」と同じ)。上の面 (.face) 47px + 下に見える側面 5px。押すと面が側面の分だけ沈む */
 .save {
     display: block; width: 100%; height: 52px; padding: 0 0 5px; border: none; border-radius: 12px; cursor: pointer;
     background: #3f2d1c; color: #ffffff; touch-action: manipulation;
@@ -1870,6 +1869,11 @@ SAVE_BTN_CSS = """
 }
 .save:active:not(:disabled) .face, .save.busy .face { transform: translateY(5px); background: #5f462e; transition-duration: 0.03s; }
 .save:focus-visible { outline: 2px solid #6e5236; outline-offset: 2px; }
+/* 白いキー (保存して空席に)。こげ茶の「保存して次へ」と見分けられるように */
+.save.light { background: #a89b93; color: #2b2422; }
+.save.light .face { background: #f8f6f5; font-weight: 700; }
+.save.light:active:not(:disabled) .face, .save.light.busy .face { background: #efe9e6; }
+.save.light .ring { border-color: rgba(110, 82, 54, 0.3); border-top-color: #6e5236; }
 /* まだ押せないとき: ほかのボタンと同じ点線枠で、平らにする */
 .save:disabled:not(.busy) { padding: 0; background: #d9d0ca; color: #4f4540; border: 1px dashed #a89b93; cursor: not-allowed; }
 .save:disabled:not(.busy) .face { height: 50px; background: none; }
@@ -1892,23 +1896,30 @@ export default function (component) {
         btn.classList.toggle("busy", busy);
         btn.disabled = busy || data.disabled;
         btn.setAttribute("aria-busy", String(busy));
-        text.textContent = busy ? "保存中…" : "保存して次へ";
+        text.textContent = busy ? "保存中…" : data.label;
     };
+    btn.classList.toggle("light", data.light);
+    btn.title = data.help;
     // btn.sent = 押したときの受付番号。サーバーが受け付けると data.seq が変わるので、
     // それまではブラウザ側で、そのあとは data.busy でリングを出す
     if (btn.sent !== undefined && btn.sent !== data.seq) {
         btn.sent = undefined;
         clearTimeout(btn.timer);
     }
+    // 2つの保存ボタンで共有する。片方を押した直後 (サーバーが受け付ける前) に、もう片方を押せないように
+    if (window.pineSaveSent !== data.seq) window.pineSaveSent = undefined;
     show(data.busy || btn.sent !== undefined);
 
     btn.ontouchstart = () => {};   // iPhone で :active (沈む動き) を効かせるため
     btn.onclick = () => {
-        if (btn.disabled) return;
-        btn.sent = data.seq;
+        if (btn.disabled || window.pineSaveSent === data.seq) return;
+        btn.sent = window.pineSaveSent = data.seq;
         show(true);
         // 通信が切れていて受け付けられなかったとき、回り続けないように戻す
-        btn.timer = setTimeout(() => { btn.sent = undefined; show(data.busy); }, 30000);
+        btn.timer = setTimeout(() => {
+            btn.sent = window.pineSaveSent = undefined;
+            show(data.busy);
+        }, 30000);
         setTriggerValue("pressed", true);
     };
 }
@@ -1917,13 +1928,22 @@ export default function (component) {
 _save_button = st.components.v2.component("pine_save_button", html=SAVE_BTN_HTML, css=SAVE_BTN_CSS, js=SAVE_BTN_JS)
 
 
-def _request_save(kind):
-    """保存を受け付ける (ボタンの callback)。kind = "next" (保存して次へ) / "reset" (保存して空席に)。保存は page_input で行う"""
+def save_button(kind, label, help_text, saving, can_save, light=False):
+    """
+    保存ボタン。kind = "next" (保存して次へ) / "reset" (保存して空席に)。saving = この実行で保存する kind (なければ None)
+    押されると save_request に kind を入れるだけで、保存は page_input で行う
+    """
     ss = st.session_state
-    if kind == "next" and not ss["btn_save_next"].pressed:
-        return
-    ss["save_request"] = kind
-    ss["save_seq"] = ss.get("save_seq", 0) + 1
+    key = f"btn_save_{kind}"
+
+    def _on_press():
+        if ss[key].pressed:
+            ss["save_request"] = kind
+            ss["save_seq"] = ss.get("save_seq", 0) + 1
+
+    _save_button(key=key, on_pressed_change=_on_press,
+                 data={"label": label, "help": help_text, "light": light, "busy": saving == kind,
+                       "disabled": bool(saving) or not can_save, "seq": ss.get("save_seq", 0)})
 
 
 def _recent_names(df_games):
@@ -2237,15 +2257,9 @@ def page_input():
             st.button("クリア", use_container_width=True, on_click=_clear_seats, args=(table_no,),
                       disabled=bool(saving) or not any(names_sel), help="この卓を全員空席に戻します", key="btn_clear")
         with c_next:
-            # 同じメンバーのまま次の回へ
-            _save_button(key="btn_save_next", on_pressed_change=lambda: _request_save("next"),
-                         data={"disabled": bool(saving) or not can_save, "busy": saving == "next",
-                               "seq": ss.get("save_seq", 0)})
+            save_button("next", "保存して次へ", "同じメンバーのまま次の回へ", saving, can_save)
         with c_end:
-            st.button("保存して空席に", disabled=bool(saving) or not can_save,
-                      use_container_width=True, key="btn_save_reset",
-                      on_click=_request_save, args=("reset",),
-                      help="保存して、この卓を空席に戻します")
+            save_button("reset", "保存して空席に", "保存して、この卓を空席に戻します", saving, can_save, light=True)
 
     # 保存する。終わったら (できなかったときも) 必ず st.rerun() して、ボタンの「保存中」を元に戻す
     if saving:
@@ -2268,8 +2282,7 @@ def page_input():
                 row[f"{s}さん"] = seat_info[s]["name"]
                 row[f"{s}タイプ"] = seat_info[s]["type"]
                 row[f"{s}着順"] = int(ranks[s])
-            with (st.spinner("保存中...") if saving == "reset" else nullcontext()):
-                ok, saved_no, err = append_score_row(row)
+            ok, saved_no, err = append_score_row(row)
             if ok:
                 ss["input_last_saved"] = (signature, time.time())
                 order = sorted(SEATS, key=lambda s: ranks[s])
