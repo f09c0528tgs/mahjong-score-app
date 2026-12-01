@@ -29,6 +29,8 @@ Google スプレッドシートへの接続設定は `.streamlit/secrets.toml` �
 
 `EXPECTED_COLS` / 論理日付 / `parse_datetime_mixed()` / `_normalize_play_type()` / `GAME_FEE_TABLE` / `NOTE_DISCOUNTS`・`_normalize_note`・`note_tags`・`note_discount` / 着順表の `PAPER_CHUNK`・`_split_chunks()`・`_paper_html()` と並び順・名前行の出し方
 
+名前を選ぶボトムシートの画面の部品は `name_sheet.py` に1つだけあり、両アプリが読み込む（直すと両方の画面が変わる）。それを使う `name_picker()` と、`_guess_type_from_name()`・タイプと並び順の決め方は両アプリにある。
+
 これ以外にも同じロジックが無いか、必ず両方のファイルを検索する。
 
 ## 共有データ（ワークシート）

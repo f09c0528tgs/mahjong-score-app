@@ -38,6 +38,14 @@
 - `st.form` の中の部品には `on_change` を付けられない（送信ボタンだけ可）。付けると `StreamlitInvalidFormCallbackError` で画面ごと開かなくなる。編集ページの席入力（`player_input_row_dynamic`）は `type_map=None` で呼んでいるのはこのため。
 - ページをまたいで値を渡すときも session_state を使う（`personal_player` / `jump_to_player` / `editing_game_id` / `success_msg` など）。
 
+### 名前を選ぶ
+- **閲覧ページの名前はボトムシートで選ぶ**（`name_picker()`。個人成績・2人/3人対戦・データ参照の詳細検索・収支の一覧）。画面の部品は入力アプリと共通の `name_sheet.py`。編集ページ（`page_edit`）だけは `st.form` の中なので、今までどおりプルダウン。
+  - 選んだ名前は普通の session_state（`personal_player` / `vs2_p1` / `hist_pick_player` / `pp_f_name` など）に入り、未選択は `None`。**ウィジェットのキーではない**ので、ページを移っても消えない。
+  - 対戦ページは `name_pickers()`。ほかの欄で選んだ人は一覧に出さない。
+  - 並び（今日 → 直近1ヶ月 → 最近打っていない人）とタイプは `_name_sheet_info(today)`。今日の日付で結果が変わるので、`today` は必ず引数で渡す（`@_memo_by_data` のキーに入れるため）。
+  - 押すとすぐ反映される部品なので `st.form` に入れない。詳細検索は `st.container` + 普通のボタンで、「絞り込み」を押したときだけ検索する。
+  - AppTest（Streamlit の自動テスト）は `st.components.v2` に対応しておらず「bad argument type」になる。部品を差し替えるか、ブラウザで確認する。
+
 ### 計算の速さ
 - **重い集計は `@_memo_by_data` で結果を使い回している**（`get_all_member_names` / `load_ratings_effective` / `get_player_rating_history` / `get_player_top5_rankings` / `compute_ranking_points_all` / `compute_period_basic_stats`）。キーは「引数＋元データ（成績・メンバー・仮保存）の指紋（`_data_key()`）」なので、データが1件でも変われば計算し直しになる。全セッション共通で、返り値は複製して返す。
   - 付けてよいのは「成績・メンバー・仮保存だけから結果が決まり、画面に何も描かない」関数だけ。今日の日付・`session_state`・他のシートを見る関数や、`st.*` で描画する関数に付けると、古い結果が出たり表示が消えたりする。
@@ -53,4 +61,5 @@
 - **`st.markdown('<div class="...">')` で Streamlit の部品を囲むことはできない**（div はその場で閉じられ、部品は外に出る。空の要素ができて余白だけ増える）。部品に CSS を当てたいときは `st.container(key="...")` で囲み、Streamlit が付ける `st-key-<key>` クラスを目印にする（上部ナビ `st-key-topnav`、ホームのメニュー `st-key-home_menu` / `st-key-menu-<色>-<ページ>`）。
 - Streamlit 1.5x では `.main .block-container` が効かない。ページ全体の余白は `[data-testid="stMainBlockContainer"]` に当てる。
 - スマホ (幅640px以下) 向けの調整は CSS 末尾の「UI改善 (2026-11)」にまとめてある: 上部ナビは横1列で横スクロール、ホームのメニューは2列、`st.metric` を並べた列は2列、`.stats-table` は文字単位で折り返さず横スクロール。タッチ端末で押した後もボタンが光ったままになる (hover が残る) のは `@media (hover: none)` で消している。
-- 収支管理ページ（`profitpt` / `page_profit_pt`）は閲覧だけ（2026-11-22 に入力フォームを削除。`player_profits` シートに直接書き込む）。収支ランキングの「1半荘平均」「月あたり最高/最低1半荘平均」は `compute_profit_per_game_stats()` が、月ごとの収支を同じ月（論理日付の月）の打数で割って出す。
+- 収支管理ページ（`profitpt` / `page_profit_pt`）は閲覧だけ（2026-11-22 に入力フォームを削除。`player_profits` シートに直接書き込む）。収支ランキングの「1半荘平均」「月あたり最高/最低1半荘平均」は `compute_profit_per_game_stats()` が、月ごとの収支を同じ月（論理日付の月）の打数で割って出す。「平均着順」「トップ率」「ラス回避率」も、打数と同じく**収支が登録されている月の対局だけ**で計算する（`_monthly_ranks_by_name()`）。
+  - 表は HTML（`.profit-rank`）。横スクロールで、名前の列を左に固定している。各項目の1位（表に出ている人の中。同じ値なら全員）を金色（`td.best`、文字 `#8a6100`・背景 `#fff4cf`）と👑で示す。平均着順だけは小さいほど良い。打数・月数には付けない。`PROFIT_MIN_GAMES_COLS` の項目は、規定打数（期間）に届いた人から選ぶ。

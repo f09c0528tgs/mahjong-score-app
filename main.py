@@ -8,7 +8,9 @@ import hashlib
 import re
 import time
 from datetime import datetime, date, timedelta, timezone
+from html import escape as html_escape
 from streamlit_gsheets import GSheetsConnection
+from name_sheet import NAME_SHEET_HTML, NAME_SHEET_CSS, NAME_SHEET_JS
 
 # ==========================================
 # 1. ページ設定 & デザイン
@@ -667,6 +669,23 @@ hide_style = """
         display: block;
         margin-top: 3px;
     }
+
+    /* ========== 収支ランキングの表 ==========
+       項目が多いので横スクロールにし、誰の成績か分かるように名前の列を左に固定する */
+    .profit-rank { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.6rem; }
+    .profit-rank table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; margin: 0; }
+    .profit-rank th, .profit-rank td {
+        padding: 10px 12px; border: none; border-bottom: 1px solid #e2dbd6; background: #f8f6f5; color: #2b2422;
+        font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .profit-rank thead th { background: #e2dbd6; font-size: 12px; font-weight: 700; }
+    .profit-rank tbody tr:last-child > * { border-bottom: none; }
+    .profit-rank th:nth-child(2) {
+        position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 800; border-right: 1px solid #cfc5bf;
+    }
+    .profit-rank tr > :first-child { text-align: center; }
+    /* 金色の文字。明るい金色は読めないので、濃い金色 + 薄い金色の背景にする (コントラスト比 約5.0) */
+    .profit-rank td.best { color: #8a6100; background: #fff4cf; font-weight: 800; }
 
     /* ========== バッジ ========== */
     .badge {
@@ -4859,6 +4878,99 @@ def player_input_row_dynamic(label, member_list, def_n, def_t, def_r, available_
     return name, type_, rank
 
 # ==========================================
+# 4.5 名前を選ぶボトムシート
+# ==========================================
+# 画面の部品 (HTML / CSS / JS) は name_sheet.py にあり、入力アプリと共通。
+_name_sheet = st.components.v2.component("pine_name_sheet", html=NAME_SHEET_HTML, css=NAME_SHEET_CSS, js=NAME_SHEET_JS)
+
+NAME_SHEET_TABS = [("", "すべて"), ("A客", "A客"), ("B客", "B客"), ("AS", "Aスタッフ"), ("BS", "Bスタッフ")]
+
+
+def _guess_type_from_name(name):
+    """名前の末尾からタイプを推測する (最後の手段。入力アプリの同名関数と同じルール)"""
+    n = str(name).strip().translate(str.maketrans("ＢＳｂｓ", "BSbs")).upper()
+    if n.endswith("BS"):
+        return "BS"
+    if n.endswith("S"):
+        return "AS"
+    if n.endswith("B"):
+        return "B客"
+    return "A客"
+
+
+@_memo_by_data
+def _name_sheet_info(today):
+    """
+    ボトムシートに出す情報。today は今日の営業日 (引数にしておかないと、日付が変わっても古い結果が出る)。
+    Returns: {"types": {名前: タイプ}, "recent": 今日打った人, "month": 直近1ヶ月で打った人}
+      タイプの優先順 (メンバー登録 → 前回の対局) と並び (最後に打ったのが新しい順) は入力アプリと同じ。
+    """
+    types, recent, month = {}, [], []
+    rec = _build_score_records(load_score_data_effective())
+    if not rec.empty:
+        rec = rec.sort_values(["dt", "game_no"], ascending=False, kind="stable")
+        norm = {v: _normalize_play_type(v) for v in rec["player_type"].unique()}
+        played = rec.assign(t=rec["player_type"].map(norm)).dropna(subset=["t"]).drop_duplicates("name")
+        types = dict(zip(played["name"], played["t"]))
+        since = (pd.Timestamp(today) - pd.DateOffset(months=1)).date()
+        recent = rec.loc[rec["date"] == today, "name"].drop_duplicates().tolist()
+        month = rec.loc[rec["date"].between(since, today), "name"].drop_duplicates().tolist()
+    registered = {}
+    for row in _rows(load_member_data()):
+        t = _normalize_play_type(row.get("タイプ"))
+        if t:
+            registered.setdefault(str(row["名前"]).strip(), t)
+    return {"types": {**types, **registered}, "recent": recent, "month": month}
+
+
+def name_picker(label, names, state_key, placeholder="名前を選択", clear_label="選択を外す",
+                can_clear=True, by_type=True):
+    """
+    名前の欄 (押すとボトムシートが開く)。選んだ名前は session_state[state_key] に入り、それを返す (未選択なら None)。
+    state_key はウィジェットのキーではないので、いつ書き換えてもよく、ページを移っても消えない。
+    names に無い名前が入っていたら未選択に戻す。by_type=False なら、タイプの絞り込みを出さない。
+    """
+    ss = st.session_state
+    comp_key = f"sheet_{state_key}"
+
+    def _on_pick():
+        picked = ss[comp_key].picked
+        if picked:
+            ss[state_key] = picked["name"] or None
+
+    names = list(names)
+    known = set(names)
+    if ss.get(state_key) not in known:
+        ss[state_key] = None
+    value = ss[state_key]
+    today = (datetime.now(timezone(timedelta(hours=9))) - timedelta(hours=9)).date()
+    info = _name_sheet_info(today)
+    _name_sheet(
+        key=comp_key, on_picked_change=_on_pick,
+        data={"label": label, "title": "名前を選ぶ", "value": value, "names": names,
+              "types": {n: info["types"].get(n) or _guess_type_from_name(n) for n in names},
+              "tabs": [{"type": t, "label": l} for t, l in (NAME_SHEET_TABS if by_type else NAME_SHEET_TABS[:1])],
+              "recent": [n for n in info["recent"] if n in known],
+              "month": [n for n in info["month"] if n in known],
+              "taken": {}, "can_clear": can_clear, "placeholder": placeholder, "clear_label": clear_label,
+              "none_text": "見つかりません。ほかの書き方でも探してみてください。"},
+    )
+    return value
+
+
+def name_pickers(labels, names, key_prefix):
+    """違う人を1人ずつ選ぶ欄を横に並べる。ほかの欄で選んだ人は一覧に出さない。Returns: 選んだ名前のリスト"""
+    ss = st.session_state
+    keys = [f"{key_prefix}_p{i}" for i in range(1, len(labels) + 1)]
+    picked = []
+    for col, label, key in zip(st.columns(len(labels)), labels, keys):
+        others = {ss.get(k) for k in keys if k != key}
+        with col:
+            picked.append(name_picker(label, [n for n in names if n not in others], key))
+    return picked
+
+
+# ==========================================
 # 5. 今日のクイック統計 (ホーム用 - 改善版)
 # ==========================================
 def render_today_quick_stats():
@@ -5023,12 +5135,10 @@ def page_personal():
         st.info("メンバーが登録されていません")
         return
 
-    default_player_idx = 0
-    if "personal_player" in st.session_state and st.session_state["personal_player"] in all_players:
-        default_player_idx = all_players.index(st.session_state["personal_player"])
-
-    selected_player = st.selectbox("👤 プレイヤーを選択", all_players, index=default_player_idx, key="personal_player_select")
-    st.session_state["personal_player"] = selected_player
+    # 初めて開いたときは、いちばん最近打った人を出す
+    if st.session_state.get("personal_player") not in all_players:
+        st.session_state["personal_player"] = all_players[0]
+    selected_player = name_picker("👤 プレイヤーを選択", all_players, "personal_player", can_clear=False)
 
     if not selected_player:
         return
@@ -6289,14 +6399,9 @@ def _page_history_versus_2(df):
         st.warning("メンバーが2人以上必要です")
         return
 
-    c1, c2 = st.columns(2)
-    with c1:
-        p1 = st.selectbox("👤 プレイヤー1", ["(選択してください)"] + all_players, key="vs2_p1")
-    with c2:
-        p2_options = ["(選択してください)"] + [p for p in all_players if p != p1]
-        p2 = st.selectbox("👤 プレイヤー2", p2_options, key="vs2_p2")
+    p1, p2 = name_pickers(["👤 プレイヤー1", "👤 プレイヤー2"], all_players, "vs2")
 
-    if p1 == "(選択してください)" or p2 == "(選択してください)" or p1 == p2:
+    if not p1 or not p2:
         st.info("☝️ 2人を選択してください")
         return
 
@@ -6448,22 +6553,10 @@ def _page_history_versus_3(df):
         st.warning("メンバーが3人以上必要です")
         return
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        p1 = st.selectbox("👤 プレイヤー1", ["(選択してください)"] + all_players, key="vs3_p1")
-    with c2:
-        p2_opts = ["(選択してください)"] + [p for p in all_players if p != p1]
-        p2 = st.selectbox("👤 プレイヤー2", p2_opts, key="vs3_p2")
-    with c3:
-        p3_opts = ["(選択してください)"] + [p for p in all_players if p != p1 and p != p2]
-        p3 = st.selectbox("👤 プレイヤー3", p3_opts, key="vs3_p3")
+    p1, p2, p3 = name_pickers(["👤 プレイヤー1", "👤 プレイヤー2", "👤 プレイヤー3"], all_players, "vs3")
 
-    placeholders = ["(選択してください)"]
-    if p1 in placeholders or p2 in placeholders or p3 in placeholders:
+    if not (p1 and p2 and p3):
         st.info("☝️ 3人を選択してください")
-        return
-    if len({p1, p2, p3}) < 3:
-        st.error("3人とも異なるプレイヤーを選択してください")
         return
 
     target_set = {p1, p2, p3}
@@ -6593,6 +6686,7 @@ def _page_history_overview(df):
 
     if "jump_to_player" in st.session_state:
         st.session_state.hist_sel_player = st.session_state["jump_to_player"]
+        st.session_state["hist_pick_player"] = st.session_state["jump_to_player"]
         st.session_state.hist_sel_date = "(指定なし)"
         st.session_state.hist_sel_time = "全日"
         del st.session_state["jump_to_player"]
@@ -6772,20 +6866,21 @@ def _page_history_overview(df):
     all_players = get_all_member_names()
     date_options = ["(指定なし)"] + list(unique_dates)
     time_options = ["全日", "9:00-21:00", "21:00-33:00(翌9:00)"]
-    player_options = ["(指定なし)"] + list(all_players)
 
     def get_idx(lst, val): return lst.index(val) if val in lst else 0
 
     section_title("🔍", "詳細検索")
-    with st.form("history_search_form"):
+    # 名前の欄 (name_picker) は押すとすぐ反映される部品なので、st.form には入れない。検索は「絞り込み」を押したときだけ
+    with st.container(border=True):
         c1, c2, c3 = st.columns(3)
         with c1:
             sel_date = st.selectbox("📅 日付", date_options, index=get_idx(date_options, st.session_state.hist_sel_date))
         with c2:
             sel_time = st.selectbox("⏰ 時間帯", time_options, index=get_idx(time_options, st.session_state.hist_sel_time))
         with c3:
-            sel_player = st.selectbox("👤 プレイヤー", player_options, index=get_idx(player_options, st.session_state.hist_sel_player))
-        submitted = st.form_submit_button("🔍 絞り込み", type="primary", use_container_width=True)
+            sel_player = name_picker("👤 プレイヤー", all_players, "hist_pick_player",
+                                     placeholder="(指定なし)", clear_label="指定なしにする") or "(指定なし)"
+        submitted = st.button("🔍 絞り込み", type="primary", use_container_width=True, key="hist_search_btn")
 
     st.divider()
 
@@ -7134,37 +7229,46 @@ def _is_staff_name(name):
     return str(name).strip().lower().endswith("s")
 
 
-def _monthly_games_by_name():
-    """対局データから「名前 × 年月(営業日の月) → 打数」を数える。Returns: dict {(名前, "YYYY-MM"): 打数}"""
+def _monthly_ranks_by_name():
+    """
+    対局データから「名前 × 年月(営業日の月)」ごとの着順の回数を数える。
+    Returns: DataFrame [名前, 年月, 1着, 2着, 3着]
+    """
+    cols = ["名前", "年月", "1着", "2着", "3着"]
     rec = _build_score_records(load_score_data())
     if rec is None or rec.empty:
-        return {}
+        return pd.DataFrame(columns=cols)
     rec = rec[rec["rank"].isin([1, 2, 3])]
-    dates = pd.to_datetime(rec["date"], errors="coerce")
-    ym = dates.dt.strftime("%Y-%m")
-    names = rec["name"].astype(str).str.strip()
-    cnt = pd.DataFrame({"名前": names, "年月": ym}).dropna().groupby(["名前", "年月"]).size()
-    return {k: int(v) for k, v in cnt.items()}
+    out = pd.DataFrame({
+        "名前": rec["name"].astype(str).str.strip(),
+        "年月": pd.to_datetime(rec["date"], errors="coerce").dt.strftime("%Y-%m"),
+        **{f"{r}着": (rec["rank"] == r).astype(int) for r in (1, 2, 3)},
+    })
+    return out.dropna().groupby(["名前", "年月"], as_index=False).sum()
 
 
 def compute_profit_per_game_stats(d_profit, min_month_games=10):
     """
     収支データ (期間で絞ったもの) を名前ごとに集計し、対局データの打数と合わせて1半荘平均などを出す。
     列: 名前, 表示名, 通算収支, 登録月数, 最高月, 最低月, 月平均, プラス月率, 打数, 1半荘平均,
+        平均着順, トップ率, ラス回避率 (どれも収支が登録されている月の対局だけで計算。打数と同じ範囲),
         月あたり最高1半荘平均, 最高1半荘平均の月, 月あたり最低1半荘平均, 最低1半荘平均の月
     月あたり最高・最低は、その月の打数が min_month_games 以上の月だけで比べる (無ければ欠損)。
     """
-    games = _monthly_games_by_name()
     d = d_profit.copy()
     # 同じ 名前×年月 が複数行あれば合計する
     d = d.groupby(["名前", "年月"], as_index=False)["収支pt"].sum()
-    d["打数"] = [games.get((n, ym), 0) for n, ym in zip(d["名前"], d["年月"])]
+    d = d.merge(_monthly_ranks_by_name(), on=["名前", "年月"], how="left")
+    for c in ("1着", "2着", "3着"):
+        d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0).astype(int)
+    d["打数"] = d["1着"] + d["2着"] + d["3着"]
     d["月1半荘"] = d["収支pt"] / d["打数"].where(d["打数"] > 0)
 
     rows = []
     for name, g in d.groupby("名前"):
         total = int(g["収支pt"].sum())
         n_games = int(g["打数"].sum())
+        n1, n2, n3 = (int(g[c].sum()) for c in ("1着", "2着", "3着"))
         months = int(len(g))
         q = g[(g["打数"] >= min_month_games) & g["月1半荘"].notna()]
         if q.empty:
@@ -7184,6 +7288,9 @@ def compute_profit_per_game_stats(d_profit, min_month_games=10):
             "プラス月率": float((g["収支pt"] > 0).mean()) if months else 0.0,
             "打数": n_games,
             "1半荘平均": (total / n_games) if n_games > 0 else None,
+            "平均着順": ((n1 + 2 * n2 + 3 * n3) / n_games) if n_games > 0 else None,
+            "トップ率": (n1 / n_games) if n_games > 0 else None,
+            "ラス回避率": ((n1 + n2) / n_games) if n_games > 0 else None,
             "月あたり最高1半荘平均": best_v,
             "最高1半荘平均の月": best_ym,
             "月あたり最低1半荘平均": worst_v,
@@ -7192,14 +7299,19 @@ def compute_profit_per_game_stats(d_profit, min_month_games=10):
     out = pd.DataFrame(rows)
     if out.empty:
         return out
-    for c in ("1半荘平均", "月あたり最高1半荘平均", "月あたり最低1半荘平均"):
+    for c in ("1半荘平均", "平均着順", "トップ率", "ラス回避率", "月あたり最高1半荘平均", "月あたり最低1半荘平均"):
         out[c] = pd.to_numeric(out[c], errors="coerce")
     out["表示名"] = out["名前"].astype(str).str.replace(r'[（\(].*?[）\)]', '', regex=True)
     return out
 
 
+# 打数が少ないと極端な値が出やすい項目。規定打数 (期間) に届いた人の中から1位を選ぶ
+PROFIT_MIN_GAMES_COLS = ("1半荘平均", "平均着順", "トップ率", "ラス回避率",
+                         "月あたり最高1半荘平均", "月あたり最低1半荘平均")
+
+
 def page_profit_pt():
-    """個人収支 (月別pt) の入力・閲覧ページ"""
+    """個人収支 (月別pt) の閲覧ページ"""
     render_top_nav("profitpt")
     st.title("💴 収支管理")
     render_pending_bar(location_key="profitpt")
@@ -7220,7 +7332,8 @@ def page_profit_pt():
             all_names = sorted(df_profit["名前"].unique())
             all_yms = sorted(df_profit["年月"].unique(), reverse=True)
             with fc1:
-                f_name = st.selectbox("名前で絞る", ["すべて"] + all_names, key="pp_f_name")
+                f_name = name_picker("名前で絞る", all_names, "pp_f_name", placeholder="すべて",
+                                     clear_label="すべて表示", by_type=False) or "すべて"
             with fc2:
                 f_ym = st.selectbox("年月で絞る", ["すべて"] + all_yms, key="pp_f_ym")
 
@@ -7289,6 +7402,9 @@ def page_profit_pt():
             else:
                 sort_opts = {
                     "1半荘平均": "1半荘あたりの収支 (期間の収支合計 ÷ 期間の打数)",
+                    "平均着順": "着順の平均 (小さいほど良い)",
+                    "トップ率": "1着を取った割合",
+                    "ラス回避率": "3着にならなかった割合",
                     "月あたり最高1半荘平均": "1か月の1半荘平均がいちばん良かった月の値",
                     "月あたり最低1半荘平均": "1か月の1半荘平均がいちばん悪かった月の値",
                     "通算収支": "期間の収支の合計",
@@ -7304,7 +7420,8 @@ def page_profit_pt():
                 with sc2:
                     min_games = st.number_input("規定打数 (期間)", min_value=0, value=20, step=10,
                                                 key="pp_r_min_games",
-                                                help="1半荘平均で並べるとき、この打数未満の人は出しません")
+                                                help="1半荘平均・平均着順・トップ率・ラス回避率で並べるとき、この打数未満の人は出しません。"
+                                                     "この打数未満の人は、これらの項目で金色になりません")
                 with sc3:
                     min_month_games = st.number_input("月の規定打数", min_value=1, value=10, step=5,
                                                       key="pp_r_min_month",
@@ -7314,8 +7431,8 @@ def page_profit_pt():
                 agg = compute_profit_per_game_stats(d, int(min_month_games))
 
                 show = agg.copy()
-                if sort_key == "1半荘平均":
-                    show = show[show["1半荘平均"].notna() & (show["打数"] >= min_games)]
+                if sort_key in ("1半荘平均", "平均着順", "トップ率", "ラス回避率"):
+                    show = show[show[sort_key].notna() & (show["打数"] >= min_games)]
                 elif sort_key in ("月あたり最高1半荘平均", "月あたり最低1半荘平均"):
                     show = show[show[sort_key].notna()]
                     if min_games > 0:
@@ -7324,7 +7441,7 @@ def page_profit_pt():
                 if show.empty:
                     st.warning("条件に合う人がいません。規定打数を下げてみてください。")
                 else:
-                    asc = False
+                    asc = sort_key == "平均着順"   # 平均着順だけは小さいほど良い
                     ranked = assign_competition_rank(show, sort_key, ascending=asc).reset_index(drop=True)
 
                     def _f1(v):
@@ -7336,10 +7453,15 @@ def page_profit_pt():
                     def _with_ym(v, ym):
                         return f"{v:+,.1f} ({ym})" if pd.notna(v) else "—"
 
-                    disp = pd.DataFrame({
-                        "順位": ranked["順位"],
-                        "名前": ranked["表示名"],
+                    def _pct(v):
+                        return f"{v:.2%}" if pd.notna(v) else "—"
+
+                    # 項目 → 表に出す文字
+                    cells = {
                         "1半荘平均": ranked["1半荘平均"].map(_f1),
+                        "平均着順": ranked["平均着順"].map(lambda v: f"{v:.3f}" if pd.notna(v) else "—"),
+                        "トップ率": ranked["トップ率"].map(_pct),
+                        "ラス回避率": ranked["ラス回避率"].map(_pct),
                         "月あたり最高1半荘平均": [
                             _with_ym(v, ym) for v, ym in
                             zip(ranked["月あたり最高1半荘平均"], ranked["最高1半荘平均の月"])],
@@ -7351,17 +7473,45 @@ def page_profit_pt():
                         "最高月": ranked["最高月"].map(_fi),
                         "最低月": ranked["最低月"].map(_fi),
                         "プラス月率": ranked["プラス月率"].map(lambda v: f"{v:.0%}"),
-                        "打数": ranked["打数"].astype(int),
-                        "月数": ranked["登録月数"].astype(int),
-                    })
+                        "打数": ranked["打数"].astype(int).astype(str),
+                        "月数": ranked["登録月数"].astype(int).astype(str),
+                    }
                     # 並び替えに使った項目を名前のすぐ右に出す
-                    if sort_key in disp.columns and sort_key not in ("順位", "名前"):
-                        cols = ["順位", "名前", sort_key] + [c for c in disp.columns
-                                                          if c not in ("順位", "名前", sort_key)]
-                        disp = disp[cols]
-                    st.dataframe(disp, hide_index=True, use_container_width=True)
+                    cols = [sort_key] + [c for c in cells if c != sort_key]
+                    # 各項目でいちばん良い人 (表に出ている人の中で。同じ値なら全員)。打数・月数は成績ではないので付けない
+                    enough = ranked["打数"] >= min_games
+                    best = {}
+                    for c in cols:
+                        if c in ("打数", "月数"):
+                            continue
+                        v = ranked[c]
+                        if c in PROFIT_MIN_GAMES_COLS:
+                            v = v.where(enough)   # 少ない打数でたまたま良かった人は選ばない
+                        best[c] = v == (v.min() if c == "平均着順" else v.max())
+
+                    head = "".join(f"<th>{c}</th>" for c in ["順位", "名前"] + cols)
+                    body = ""
+                    for i in range(len(ranked)):
+                        tds = ""
+                        for c in cols:
+                            text = html_escape(str(list(cells[c])[i]))
+                            if c in best and best[c].iloc[i]:
+                                tds += f'<td class="best"><span aria-label="1位">👑</span> {text}</td>'
+                            else:
+                                tds += f"<td>{text}</td>"
+                        body += (f'<tr><td>{int(ranked["順位"].iloc[i])}</td>'
+                                 f'<th scope="row">{html_escape(str(ranked["表示名"].iloc[i]))}</th>{tds}</tr>')
+                    st.markdown(_html(f"""
+                    <div class="profit-rank" tabindex="0" role="region" aria-label="収支ランキングの表">
+                        <table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>
+                    </div>
+                    """), unsafe_allow_html=True)
                     order_word = "小さい順" if asc else "大きい順"
-                    st.caption(f"**{sort_key}** の{order_word}。単位は pt。"
+                    st.caption(f"👑 **金色**は、表に出ている人の中で、その項目の成績がいちばん良い人です"
+                               f"（1半荘あたり・着順の項目は {int(min_games)}打数以上の人から選びます）。"
+                               "表は横にスクロールできます。")
+                    st.caption(f"**{sort_key}** の{order_word}。収支の単位は pt。"
+                               "平均着順・トップ率・ラス回避率は、収支が登録されている月の対局だけで計算しています。"
                                f"月あたり最高・最低は {int(min_month_games)}打数以上の月だけで比べ、"
                                "( ) はその月です。")
 
