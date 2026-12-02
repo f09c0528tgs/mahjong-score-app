@@ -504,7 +504,18 @@ hr { border-color: var(--border) !important; }
 }
 .paper-table .fee-status.done { background: #dcebdf; color: #1d5233; }
 .paper-table .fee-status.open { background: #f7dfc9; color: #8a3c13; }
-.paper-table .fee-detail { font-size: 0.74rem; color: #46382a; line-height: 1.45; margin-top: 2px; clear: both; }
+.paper-table .fee-detail { font-size: 0.74rem; color: #46382a; line-height: 1.45; margin-top: 4px; clear: both; }
+/* ゲーム代の行の中の A・B の表: 着順表 (.paper-table) の枠線・背景を引き継がないようにする */
+.paper-table .fee-row .ab-table td, .paper-table .fee-row .ab-table th {
+    border: 1px solid var(--border); background-color: var(--key); padding: 0.25rem 0.3rem; line-height: 1.3;
+}
+.paper-table .fee-row .ab-table td { text-align: right; }
+.paper-table .fee-row .ab-table thead th { background: var(--bg-card); text-align: center; padding: 0.2rem 0.1rem; }
+.paper-table .fee-row .ab-table tbody th { text-align: center; }
+.paper-table .fee-row .ab-table tr.ab-a th { background: #f6e1dd; }
+.paper-table .fee-row .ab-table tr.ab-b th { background: #dfe8f3; }
+.paper-table .fee-row .ab-table tr.ab-q th { background: var(--bg-card); }
+.paper-table .fee-row .ab-table td b { font-size: 1.05rem; }
 
 .paper-title {
     font-weight: 800; font-size: 0.9rem; color: #1d2320;
@@ -1475,24 +1486,15 @@ def _render_one_sheet(df_day, table_no, fees):
         _render_table(df_tbl, get_fee_cuts(fees, table_no))
 
 
-def _fee_row_html(info, cut):
-    """区切りの最後に入れる「ゲーム代」の行"""
+def _fee_row_html(info, cut, df_sec):
+    """区切りの最後に入れる「ゲーム代」の行。中身は締めと同じ A・B の2段の表 (Aスタッフゲームバックの列は無し)"""
     if cut is not None:
         t = str(cut.get("日時", ""))
         hhmm = t[11:16] if len(t) >= 16 else ""
         status = f'<span class="fee-status done">✅ 集金済 {hhmm}</span>'
     else:
         status = '<span class="fee-status open">⏳ 未集金（ここまでの分）</span>'
-    detail = "".join(
-        f'<div>{TYPE_LABELS[t]}のトップ <b>{n}回</b> × {unit}枚 = <b>{sub}枚</b></div>'
-        for t, n, unit, sub in info["lines"]
-    )
-    detail += "".join(
-        f'<div class="fee-disc">値引き {t} <b>{n}回</b> × {unit}枚 = <b>−{sub}枚</b></div>'
-        for t, n, unit, sub in info.get("discounts", [])
-    )
-    if info.get("unknown"):
-        detail += f'<div>タイプ不明のトップ {info["unknown"]}回（0枚で計算）</div>'
+    detail = _ab_table_html(df_sec, as_back=False)
     return (
         '<tr class="fee-row"><td colspan="4">'
         f'<div class="fee-head">💰 ゲーム代 <b class="fee-total">{info["total"]}枚</b>'
@@ -1601,7 +1603,7 @@ def _render_table(df_tbl, cuts=None):
                 info = calc_game_fee(df_sec)
                 cut = cuts[sec] if sec < len(cuts) else None
                 totals["done" if cut is not None else "open"] += info["total"]
-                fee_html = _fee_row_html(info, cut)
+                fee_html = _fee_row_html(info, cut, df_sec)
             entries.append((sec, members, name_html, row_html, fee_html))
 
     blocks = []
