@@ -1606,8 +1606,13 @@ hide_style = """
         padding: 2px 4px;
     }
     .paper-table .col-no {
-        background: #ede8da; font-weight: 700; width: 30px;
-        color: #4a4a4a !important; font-size: 0.7rem;
+        background: #ede8da; font-weight: 700; width: 40px;
+        color: #4a4a4a !important; font-size: 0.7rem; line-height: 1.2; padding: 1px 2px;
+    }
+    /* 回の番号の下の時刻 (記録した時刻。入力アプリと同じ) */
+    .paper-table .no-time {
+        display: block; font-family: "SF Mono", "Menlo", "Roboto Mono", "Consolas", monospace;
+        font-size: 0.6rem; font-weight: 500; color: #56605a !important; letter-spacing: -0.02em;
     }
     .paper-table .seat-head-A { background: #d4e4f7; width: 33%; }
     .paper-table .seat-head-B { background: #f7e0cc; width: 33%; }
@@ -7963,6 +7968,13 @@ def _paper_html(blocks, foot=""):
     return f'<div class="paper-wrap"><div class="paper-cols">{inner}</div>{foot}</div>'
 
 
+def _time_html(t):
+    """着順表の「回」の欄に出す時刻 (例: 14:05)。日時が読めない回は出さない (入力アプリと同じ)"""
+    if t is None or pd.isna(t) or t.year <= 1900:
+        return ""
+    return f'<span class="no-time">{t.strftime("%H:%M")}</span>'
+
+
 def render_score_sheet(df_day):
     """
     1日分の対局を紙の着順表風に描画する。
@@ -8039,7 +8051,7 @@ def render_score_sheet(df_day):
             row_tags = note_tags(row.get("備考", ""))
             for t in row_tags:
                 disc_counts[t] += 1
-            row_html = f'<tr><td class="col-no">{game_no}</td>'
+            row_html = f'<tr><td class="col-no">{game_no}{_time_html(row.get("日時Obj"))}</td>'
             for seat in ["A", "B", "C"]:
                 rk = cur_ranks[seat]
                 if rk == 1:
