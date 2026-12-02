@@ -4674,22 +4674,19 @@ def render_recent_rating_history(player_name, last_n=10):
 
     # --- 詳細テーブル ---
     rank_emoji = {1: "🥇", 2: "🥈", 3: "🥉"}
+    # スマホで横にはみ出さないよう4列にまとめる (回・日時・着順 / 対戦相手 / レート変動 / 段位)
     html = '<table class="stats-table" style="width:100%;font-size:0.85rem;">'
     html += """<thead><tr>
-        <th style="width:40px;">#</th>
-        <th style="width:110px;">日時</th>
-        <th style="width:55px;text-align:center;">着順</th>
-        <th style="text-align:left;">対戦相手 (レート / 着順)</th>
-        <th style="width:75px;text-align:center;">開始R</th>
-        <th style="width:75px;text-align:center;">終了R</th>
-        <th style="width:80px;text-align:center;">変動</th>
-        <th style="width:65px;text-align:center;">段位</th>
+        <th>回・着順</th>
+        <th style="text-align:left;">対戦相手 (レート)</th>
+        <th>変動</th>
+        <th>段位</th>
     </tr></thead><tbody>"""
 
     for i, h in enumerate(history):
         # 日時表示
         try:
-            dt_str = pd.to_datetime(h["日時"]).strftime("%m/%d %H:%M")
+            dt_str = pd.to_datetime(h["日時"]).strftime("%m/%d<br>%H:%M")
         except:
             dt_str = str(h["日時"])[:16]
 
@@ -4719,7 +4716,7 @@ def render_recent_rating_history(player_name, last_n=10):
                              else "var(--text-primary)" if opp["着順"] == 2
                              else "var(--red)")
             opp_parts.append(
-                f'<span style="display:inline-block;margin-right:0.6rem;">'
+                f'<span style="display:block;">'
                 f'<span style="color:{opp_rank_color};">{opp_rank_emoji}</span> '
                 f'<span style="font-weight:600;">{opp["名前"]}</span> '
                 f'<span style="color:var(--text-muted);font-size:0.8rem;">(R{opp["レート"]:.0f})</span>'
@@ -4737,19 +4734,16 @@ def render_recent_rating_history(player_name, last_n=10):
         row_bg = "rgba(47,122,82,0.05)" if delta > 0 else "rgba(178,59,59,0.05)" if delta < 0 else "transparent"
 
         html += f'''<tr style="background:{row_bg};">
-            <td style="text-align:center;color:var(--text-muted);font-size:0.8rem;">{i+1}</td>
-            <td style="color:var(--text-muted);font-size:0.8rem;">{dt_str}</td>
-            <td style="text-align:center;">
+            <td style="text-align:center;padding:6px 4px;">
+                <div style="color:var(--text-muted);font-size:0.72rem;line-height:1.3;">#{i+1}<br>{dt_str}</div>
                 <span style="color:{my_rank_color};font-size:1.1rem;">{my_rank_emoji}</span>
             </td>
-            <td style="text-align:left;">{opp_html}</td>
-            <td style="text-align:center;color:var(--text-muted);font-family:'Zen Kaku Gothic New';">R{h["開始レート"]:.0f}</td>
-            <td style="text-align:center;font-family:'Zen Kaku Gothic New';font-weight:700;">R{h["終了レート"]:.0f}</td>
-            <td style="text-align:center;font-weight:900;color:{delta_color};
-                       font-family:'Zen Kaku Gothic New';font-size:1.0rem;">
-                {delta_sign}{delta:.1f}
+            <td style="text-align:left;padding:6px;">{opp_html}</td>
+            <td style="text-align:center;padding:6px 4px;font-family:'Zen Kaku Gothic New';">
+                <div style="font-weight:900;color:{delta_color};font-size:1.0rem;">{delta_sign}{delta:.1f}</div>
+                <div style="color:var(--text-muted);font-size:0.72rem;white-space:nowrap;">R{h["開始レート"]:.0f}→<strong style="color:var(--text-primary);">R{h["終了レート"]:.0f}</strong></div>
             </td>
-            <td style="text-align:center;">{dan_html}</td>
+            <td style="text-align:center;padding:6px 4px;">{dan_html}</td>
         </tr>'''
     html += '</tbody></table>'
     st.markdown(_html(html), unsafe_allow_html=True)
