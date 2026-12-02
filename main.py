@@ -5643,12 +5643,18 @@ def page_personal():
         <table class="stats-table">
             <thead><tr>
                 <th>通算収支</th><th>登録月数</th><th>月平均</th>
-                <th>プラス月 / マイナス月</th><th>最高の月</th><th>最低の月</th>
             </tr></thead>
             <tbody><tr>
                 <td style="color:{_tc};font-weight:900;font-size:1.15rem;">{_pp['total']:+,} pt</td>
                 <td>{_pp['months']} ヶ月</td>
                 <td style="color:{_ac};font-weight:800;">{_pp['avg']:+,.0f} pt</td>
+            </tr></tbody>
+        </table>
+        <table class="stats-table">
+            <thead><tr>
+                <th>プラス月 / マイナス月</th><th>最高の月</th><th>最低の月</th>
+            </tr></thead>
+            <tbody><tr>
                 <td><span style="color:var(--green);font-weight:800;">{_pp['plus_months']}</span>
                     <span style="color:var(--text-muted);"> / </span>
                     <span style="color:var(--red);font-weight:800;">{_pp['minus_months']}</span></td>
