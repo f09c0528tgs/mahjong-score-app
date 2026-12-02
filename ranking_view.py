@@ -631,8 +631,11 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
 /* A を上の段、B を下の段にした表 (お店の締めの表と同じ形) */
 .ab-table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--key); }
 .ab-table th, .ab-table td { border: 1px solid var(--border); padding: 0.35rem 0.3rem; text-align: right; color: var(--text-primary); white-space: nowrap; }
-.ab-table thead th { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-align: center; line-height: 1.25; background: var(--bg-card); }
-.ab-table thead th:first-child { width: 2.6em; }
+.ab-table thead th { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-align: center; line-height: 1.25; background: var(--bg-card); white-space: normal; padding: 0.3rem 0.1rem; }
+.ab-table thead th:first-child { width: 2.8em; }
+/* 左上の角: 合計トップ数 */
+.ab-table thead th.ab-corner { color: var(--text-primary); font-size: 0.66rem; line-height: 1.1; }
+.ab-table thead th.ab-corner b { display: block; font-family: var(--mono); font-size: 1.15rem; font-weight: 800; }
 .ab-table tbody th { text-align: center; font-size: 1.05rem; font-weight: 900; }
 .ab-table tr.ab-a th { background: #f6e1dd; color: #7a2a22; }
 .ab-table tr.ab-b th { background: #dfe8f3; color: #23507a; }
@@ -640,9 +643,13 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
 .ab-table td b { font-family: var(--mono); font-size: 1.3rem; font-weight: 800; }
 .ab-table td small { font-size: 0.68rem; margin-left: 1px; color: var(--text-muted); }
 .ab-table td.ab-fee b { color: var(--brown); }
+.ab-table td.ab-back b { color: #9a2f2f; }
 .ab-table .ab-zero { font-family: var(--mono); color: var(--text-muted); }
-.ab-table tr.ab-sum th, .ab-table tr.ab-sum td { border-top: 2px solid var(--text-primary); background: var(--bg-card); }
 .ab-note { font-size: 0.72rem; color: #9a2f2f; margin-top: 0.35rem; }
+.ab-note-as { color: var(--text-muted); }
+.ab-table thead th.ab-as-head { font-size: 0.6rem; letter-spacing: -0.04em; }
+/* Aスタッフゲームバックは A の段だけ。B の段のマスは使わない */
+.ab-table td.ab-na { background: repeating-linear-gradient(135deg, var(--bg-card) 0 6px, var(--border) 6px 7px); }
 /* 締める前の [やめる] [締める] は、着順表を下まで見ている間も画面の下に出しておく */
 [data-testid="stLayoutWrapper"]:has(> .st-key-close_confirm) {
     position: sticky !important; bottom: 0; z-index: 5;
@@ -2733,9 +2740,33 @@ def _ab_stats(df_games):
     return out
 
 
+AS_BACK_EVERY = 6   # Aスタッフゲームバック: 同じ人が Aスタッフとして6回打つごとに1枚
+
+
+def _as_back(df_games):
+    """
+    Aスタッフゲームバック。Aスタッフ (AS) として打った回数を人ごとに数え、6回ごとに1枚 (端数は切り捨て) を足す。
+    例: 泉 14回 → 2枚、宇野 5回 → 0枚 → 合計 2枚。ゲーム代の枚数には影響しない。
+    Returns: (合計枚数, [(名前, 回数, 枚数)] 回数の多い順)
+    """
+    counts = {}
+    for row in df_games.to_dict("records"):
+        for seat in SEATS:
+            name = str(row.get(f"{seat}さん", "")).strip()
+            if name and _normalize_play_type(row.get(f"{seat}タイプ", "")) == "AS":
+                counts[name] = counts.get(name, 0) + 1
+    people = sorted(((n, c, c // AS_BACK_EVERY) for n, c in counts.items()), key=lambda x: -x[1])
+    return sum(p[2] for p in people), people
+
+
 def _ab_table_html(df_games):
-    """A を上の段、B を下の段にした表 (合計トップ・客トップ・Sトップ・ゲーム代)"""
+    """
+    A を上の段、B を下の段にした表 (客トップ・Sトップ・ゲーム代・ゲーム代バック)。左上の角に合計トップ数。
+    ゲーム代バック = 値引き (２人飛ばし −2枚 など) の合計枚数。ゲーム代はバックを引いたあとの枚数。
+    いちばん右に Aスタッフゲームバック (_as_back。A の段だけ。ゲーム代には影響しない)
+    """
     ab = _ab_stats(df_games)
+    as_back, as_people = _as_back(df_games)
     rows = [("A", "A", ab["A"]), ("B", "B", ab["B"])]
     if ab["?"]["tops"]:
         rows.append(("?", "不明", ab["?"]))
@@ -2744,13 +2775,12 @@ def _ab_table_html(df_games):
         return f'<b>{v}</b><small>{unit}</small>' if v else f'<span class="ab-zero">0</span>'
 
     body = "".join(
-        f'<tr class="ab-{"q" if k == "?" else k.lower()}"><th>{lbl}</th><td>{_n(g["tops"], "回")}</td>'
-        f'<td>{_n(g["guest"])}</td><td>{_n(g["staff"])}</td><td class="ab-fee">{_n(g["fee"], "枚")}</td></tr>'
+        f'<tr class="ab-{"q" if k == "?" else k.lower()}"><th>{lbl}</th>'
+        f'<td>{_n(g["guest"], "回")}</td><td>{_n(g["staff"], "回")}</td>'
+        f'<td class="ab-fee">{_n(g["fee"], "枚")}</td><td class="ab-back">{_n(g["disc"], "枚")}</td>'
+        + (f'<td class="ab-back">{_n(as_back, "枚")}</td>' if k == "A" else '<td class="ab-na"></td>') + '</tr>'
         for k, lbl, g in rows)
-    tops = sum(g["tops"] for _, _, g in rows)
-    fee = sum(g["fee"] for _, _, g in rows)
-    body += (f'<tr class="ab-sum"><th>計</th><td>{_n(tops, "回")}</td><td></td><td></td>'
-             f'<td class="ab-fee">{_n(fee, "枚")}</td></tr>')
+    tops = sum(g["tops"] for _, _, g in rows)   # 合計トップ数は左上の角に出す (計の段は無し)
     disc = sum(g["disc"] for _, _, g in rows)
     note = ""
     if disc:
@@ -2758,10 +2788,14 @@ def _ab_table_html(df_games):
         for v in df_games.get("備考", pd.Series(dtype=str)):
             for t in note_tags(v):
                 tags[t] = tags.get(t, 0) + 1
-        note = ('<div class="ab-note">ゲーム代は値引きを引いたあとの枚数（'
-                + "・".join(f"{t} {n}回 −{NOTE_DISCOUNTS[t] * n}枚" for t, n in tags.items()) + "）</div>")
-    return (f'<table class="ab-table"><thead><tr><th></th><th>合計<br>トップ</th><th>客<br>トップ</th>'
-            f'<th>S<br>トップ</th><th>ゲーム代</th></tr></thead><tbody>{body}</tbody></table>{note}')
+        note = ('<div class="ab-note">バックの内訳：'
+                + "・".join(f"{t} {n}回 {NOTE_DISCOUNTS[t] * n}枚" for t, n in tags.items())
+                + "（ゲーム代はバックを引いたあとの枚数）</div>")
+    if as_people:
+        note += ('<div class="ab-note ab-note-as">Aスタッフゲームバック（6回ごとに1枚）：'
+                 + "・".join(f"{html_escape(n)} {c}回→{b}枚" for n, c, b in as_people) + "</div>")
+    return (f'<table class="ab-table"><thead><tr><th class="ab-corner">計<b>{tops}</b></th><th>客<br>トップ</th><th>S<br>トップ</th>'
+            f'<th>ゲーム代</th><th>ゲーム代<br>バック</th><th class="ab-as-head">Aスタッフ<br>ゲーム<br>バック</th></tr></thead><tbody>{body}</tbody></table>{note}')
 
 
 def _close_fee_by_table_html(df_scope, fees_scope):
