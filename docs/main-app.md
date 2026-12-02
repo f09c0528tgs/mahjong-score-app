@@ -34,7 +34,7 @@
 - 現在のページ: `home` / `personal` / `history` / `versus2` / `versus3` / `edit` / `ranking` / `monthly` / `sheets` / `profitpt`。
 - `edit`（データ修正・削除 `page_edit`）は、**着順表ページ（`sheets`）の各卓の下の「この回を修正」**から開く（`_open_edit_page()` が `editing_game_id` / `edit_return_page` / `page="edit"` をセット）。更新・削除・キャンセルのあとは `edit_return_page` のページに戻る。修正・削除は仮保存（`pending_buffer`）に入り、「まとめて保存」でシートに反映される。
 - 着順表ページの日付は `sheets_date_value` に控えてあり、編集ページから戻っても同じ日付を表示する。
-- 着順表（`render_score_sheet()`）の「回」の欄は、番号の下にその回を記録した時刻（HH:MM）を出す（`_time_html()`、CSS は `.no-time`。入力アプリと同じ。2026-12-03〜）。
+- 着順表（`render_score_sheet()`）の「回」の欄は、その日・その卓の 1, 2, 3…（セット→日時→GameNo の順に数える。内部用の GameNo は出さない。「この回を修正」の選択肢も「N回目」）で、番号の下にその回を記録した時刻（HH:MM）を出す（`_time_html()`、CSS は `.no-time`。入力アプリと同じ。2026-12-03〜）。
 - 一時保存などの結果メッセージ（`success_msg`）は `render_pending_bar()` の先頭で表示する。
 - `st.form` の中の部品には `on_change` を付けられない（送信ボタンだけ可）。付けると `StreamlitInvalidFormCallbackError` で画面ごと開かなくなる。編集ページの席入力（`player_input_row_dynamic`）は `type_map=None` で呼んでいるのはこのため。
 - ページをまたいで値を渡すときも session_state を使う（`personal_player` / `jump_to_player` / `editing_game_id` / `success_msg` など）。

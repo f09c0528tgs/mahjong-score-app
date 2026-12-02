@@ -8006,7 +8006,8 @@ def render_score_sheet(df_day):
         thead = ('<thead><tr><th class="col-no">回</th><th class="seat-head-A">A席</th>'
                  '<th class="seat-head-B">B席</th><th class="seat-head-C">C席</th></tr></thead>')
         entries = []   # 1回ごとの (メンバー, 名前行, 着順行)。あとで20回ずつの列に分ける
-        for row in _rows(df_tbl):
+        sheet_no = {}  # GameNo → 表の「回」の番号 (その日・その卓の 1, 2, 3…。入力アプリと同じ数え方)
+        for idx, row in enumerate(_rows(df_tbl), start=1):
             cur_names, cur_types, cur_ranks = {}, {}, {}
             for seat in ["A", "B", "C"]:
                 nm = str(row.get(f"{seat}さん", "")).strip()
@@ -8045,13 +8046,13 @@ def render_score_sheet(df_day):
             name_html += '</tr>'
 
             try:
-                game_no = int(float(row.get("GameNo", 0)))
+                sheet_no[int(float(row.get("GameNo", 0)))] = idx
             except Exception:
-                game_no = ""
+                pass
             row_tags = note_tags(row.get("備考", ""))
             for t in row_tags:
                 disc_counts[t] += 1
-            row_html = f'<tr><td class="col-no">{game_no}{_time_html(row.get("日時Obj"))}</td>'
+            row_html = f'<tr><td class="col-no">{idx}{_time_html(row.get("日時Obj"))}</td>'
             for seat in ["A", "B", "C"]:
                 rk = cur_ranks[seat]
                 if rk == 1:
@@ -8101,7 +8102,7 @@ def render_score_sheet(df_day):
                 except Exception:
                     rk = 0
                 parts.append(f"{str(r.get(f'{seat}さん', '')).strip() or '-'} {rk}着")
-            return f"No.{g}：" + " / ".join(parts)
+            return f"{sheet_no.get(g, '?')}回目：" + " / ".join(parts)
         with st.container(key=f"sheet_edit_{day_key}_{tbl_label}"):
             c_pick, c_btn = st.columns([3, 1.3], vertical_alignment="bottom")
             with c_pick:

@@ -634,15 +634,23 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
 .cdlg-lead { font-size: 0.95rem; margin-bottom: 0.6rem; color: var(--text-primary); }
 .cdlg-grid { display: grid; grid-template-columns: 1fr; gap: 0 12px; align-items: start; }
 @media (min-width: 700px) { .cdlg-grid { grid-template-columns: 1fr 1fr; } }
-.cdlg-total { font-size: 0.95rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.2rem; }
-.cdlg-total b { font-family: var(--mono); font-size: 1.7rem; color: var(--brown); margin: 0 2px; }
-.cdlg-sub { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-top: 0.5rem; }
+.cdlg-sub { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-top: 0.6rem; }
 .cdlg-open { color: #8a3c13; }
-.cdlg-tiles { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; }
-.cdlg-tile { background: var(--key); border: 1px solid var(--border); border-radius: 10px; padding: 6px 2px; text-align: center; min-width: 0; }
-.cdlg-tile span { display: block; font-size: 0.68rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; letter-spacing: -0.04em; }
-.cdlg-tile b { font-family: var(--mono); font-size: 1.6rem; font-weight: 800; color: var(--brown); line-height: 1.2; }
-.cdlg-tile.zero b { color: var(--text-muted); font-weight: 500; }
+/* A を上の段、B を下の段にした表 (お店の締めの表と同じ形) */
+.ab-table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--key); }
+.ab-table th, .ab-table td { border: 1px solid var(--border); padding: 0.35rem 0.3rem; text-align: right; color: var(--text-primary); white-space: nowrap; }
+.ab-table thead th { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-align: center; line-height: 1.25; background: var(--bg-card); }
+.ab-table thead th:first-child { width: 2.6em; }
+.ab-table tbody th { text-align: center; font-size: 1.05rem; font-weight: 900; }
+.ab-table tr.ab-a th { background: #f6e1dd; color: #7a2a22; }
+.ab-table tr.ab-b th { background: #dfe8f3; color: #23507a; }
+.ab-table tr.ab-q th { background: var(--bg-card); font-size: 0.8rem; }
+.ab-table td b { font-family: var(--mono); font-size: 1.3rem; font-weight: 800; }
+.ab-table td small { font-size: 0.68rem; margin-left: 1px; color: var(--text-muted); }
+.ab-table td.ab-fee b { color: var(--brown); }
+.ab-table .ab-zero { font-family: var(--mono); color: var(--text-muted); }
+.ab-table tr.ab-sum th, .ab-table tr.ab-sum td { border-top: 2px solid var(--text-primary); background: var(--bg-card); }
+.ab-note { font-size: 0.72rem; color: #9a2f2f; margin-top: 0.35rem; }
 /* 締める前の [やめる] [締める] は、着順表を下まで見ている間も画面の下に出しておく */
 [data-testid="stLayoutWrapper"]:has(> .st-key-close_confirm) {
     position: sticky !important; bottom: 0; z-index: 5;
@@ -2721,16 +2729,68 @@ def _close_scope(df_day, fees, hi, until=""):
     return df, f
 
 
-def _close_fee_card_html(df_scope, fees_scope):
-    """締めの一覧に出すゲーム代のカード (全卓の合計・タイプ別の内訳・卓ごとの集金済/未集金)"""
-    info = calc_game_fee(df_scope)
-    lines = "".join(f'<div class="fee-line"><span>{TYPE_LABELS[t]}のトップ {n}回 × {unit}枚</span><b>{sub}枚</b></div>'
-                    for t, n, unit, sub in info["lines"])
-    lines += "".join(f'<div class="fee-line fee-disc"><span>値引き（{t}）{n}回</span><b>−{sub}枚</b></div>'
-                     for t, n, unit, sub in info["discounts"])
-    if info["unknown"]:
-        lines += f'<div class="fee-line"><span>タイプ不明のトップ {info["unknown"]}回</span><b>0枚</b></div>'
-    tables = ""
+def _ab_stats(df_games):
+    """
+    A・B に分けたトップ回数とゲーム代 (お店の締めの表と同じ形)。A = A客 + Aスタッフ、B = B客 + Bスタッフ。
+    ゲーム代は値引き (備考) を引いたあとの枚数で、値引きはその回のトップの側から引く。
+    Returns: {"A"/"B"/"?": {"guest": 客のトップ, "staff": スタッフのトップ, "tops": 合計, "fee": 枚数, "disc": 値引き}}
+    """
+    out = {k: {"guest": 0, "staff": 0, "tops": 0, "fee": 0, "disc": 0} for k in ("A", "B", "?")}
+    for row in df_games.to_dict("records"):
+        top_type = None
+        for seat in SEATS:
+            if _int_rank(row.get(f"{seat}着順")) == 1:
+                top_type = _normalize_play_type(row.get(f"{seat}タイプ", ""))
+                break
+        if top_type is None:
+            continue
+        grp = {"A客": "A", "AS": "A", "B客": "B", "BS": "B"}.get(top_type, "?")
+        g = out[grp]
+        g["tops"] += 1
+        if top_type in ("A客", "B客"):
+            g["guest"] += 1
+        elif top_type in ("AS", "BS"):
+            g["staff"] += 1
+        disc = note_discount(row.get("備考", ""))
+        g["fee"] += GAME_FEE_TABLE.get(top_type, 0) - disc
+        g["disc"] += disc
+    return out
+
+
+def _ab_table_html(df_games):
+    """A を上の段、B を下の段にした表 (合計トップ・客トップ・Sトップ・ゲーム代)"""
+    ab = _ab_stats(df_games)
+    rows = [("A", "A", ab["A"]), ("B", "B", ab["B"])]
+    if ab["?"]["tops"]:
+        rows.append(("?", "不明", ab["?"]))
+
+    def _n(v, unit=""):
+        return f'<b>{v}</b><small>{unit}</small>' if v else f'<span class="ab-zero">0</span>'
+
+    body = "".join(
+        f'<tr class="ab-{"q" if k == "?" else k.lower()}"><th>{lbl}</th><td>{_n(g["tops"], "回")}</td>'
+        f'<td>{_n(g["guest"])}</td><td>{_n(g["staff"])}</td><td class="ab-fee">{_n(g["fee"], "枚")}</td></tr>'
+        for k, lbl, g in rows)
+    tops = sum(g["tops"] for _, _, g in rows)
+    fee = sum(g["fee"] for _, _, g in rows)
+    body += (f'<tr class="ab-sum"><th>計</th><td>{_n(tops, "回")}</td><td></td><td></td>'
+             f'<td class="ab-fee">{_n(fee, "枚")}</td></tr>')
+    disc = sum(g["disc"] for _, _, g in rows)
+    note = ""
+    if disc:
+        tags = {}
+        for v in df_games.get("備考", pd.Series(dtype=str)):
+            for t in note_tags(v):
+                tags[t] = tags.get(t, 0) + 1
+        note = ('<div class="ab-note">ゲーム代は値引きを引いたあとの枚数（'
+                + "・".join(f"{t} {n}回 −{NOTE_DISCOUNTS[t] * n}枚" for t, n in tags.items()) + "）</div>")
+    return (f'<table class="ab-table"><thead><tr><th></th><th>合計<br>トップ</th><th>客<br>トップ</th>'
+            f'<th>S<br>トップ</th><th>ゲーム代</th></tr></thead><tbody>{body}</tbody></table>{note}')
+
+
+def _close_fee_by_table_html(df_scope, fees_scope):
+    """卓ごとの集金済 / 未集金 の枚数"""
+    lines = ""
     for t in sorted(df_scope["TableNo"].unique()) if not df_scope.empty else []:
         df_t = df_scope[df_scope["TableNo"] == t]
         cuts = get_fee_cuts(fees_scope, t)
@@ -2739,12 +2799,9 @@ def _close_fee_card_html(df_scope, fees_scope):
         done_fee = calc_game_fee(df_t[done_mask])["total"]
         open_fee = calc_game_fee(df_t[~done_mask])["total"]
         state = f"集金済 {done_fee}枚" + (f"・<b class=\"cdlg-open\">未集金 {open_fee}枚</b>" if open_fee else "")
-        tables += (f'<div class="fee-line"><span>{table_tag_html(t)} {len(df_t)}回</span>'
-                   f'<span>{state}</span></div>')
-    return (f'<div class="close-card"><div class="close-head"><span class="close-title">ゲーム代</span>'
-            f'<span class="close-status">{info["games"]}回分</span></div>'
-            f'<div class="cdlg-total">合計 <b>{info["total"]}</b>枚</div>{lines}'
-            f'<div class="cdlg-sub">卓ごと</div>{tables}</div>')
+        lines += (f'<div class="fee-line"><span>{table_tag_html(t)} {len(df_t)}回</span>'
+                  f'<span>{state}</span></div>')
+    return f'<div class="cdlg-sub">卓ごとのゲーム代</div>{lines}' if lines else ""
 
 
 def _close_dialog(df_day, target_date, kind, confirm, mid_no, day_no, closed_at, closed_dt=""):
@@ -2759,31 +2816,24 @@ def _close_dialog(df_day, target_date, kind, confirm, mid_no, day_no, closed_at,
     game_nos = pd.to_numeric(df_scope["GameNo"], errors="coerce")
 
     if kind == CLOSE_DAY and mid_no is not None:
-        cols = [("中間締めまで", count_tops(df_scope[game_nos <= mid_no])),
-                ("中間締めのあと", count_tops(df_scope[game_nos > mid_no])), ("1日合計", count_tops(df_scope))]
+        parts = [("1日合計", df_scope), ("中間締めまで", df_scope[game_nos <= mid_no]),
+                 ("中間締めのあと", df_scope[game_nos > mid_no])]
     else:
-        cols = [("いまの時点" if confirm else f"{kind}まで", count_tops(df_scope))]
+        parts = [("いまの時点" if confirm else f"{kind}まで", df_scope)]
     weekday = "月火水木金土日"[target_date.weekday()]
     when = f"{target_date.strftime('%m月%d日')}（{weekday}）"
     if confirm:
         lead = f"{when} の、いまの時点までの <b>{len(df_scope)}回</b> で{kind}をします。"
     else:
         lead = f"{when} {closed_at} の{kind}までの <b>{len(df_scope)}回</b> です。"
-    if len(cols) == 1:   # 1列だけなら、タイプごとの数を横に並べて小さくまとめる
-        c = cols[0][1]
-        items = [(TYPE_LABELS[t], c["tops"][t]) for t in TYPE_BUTTON_ORDER]
-        if c["unknown"]:
-            items.append(("タイプ不明", c["unknown"]))
-        tiles = "".join(f'<div class="cdlg-tile{" zero" if n == 0 else ""}"><span>{lbl}</span><b>{n}</b></div>'
-                        for lbl, n in items)
-        top_html = (f'<div class="close-card"><div class="close-head"><span class="close-title">トップ回数</span>'
-                    f'<span class="close-status">全卓の合計 {c["games"]}回</span></div>'
-                    f'<div class="cdlg-tiles" style="--n:{len(items)}">{tiles}</div></div>')
-    else:
-        top_html = _close_card_html("トップ回数", "全卓の合計", cols, False)
-    st.markdown(_html(f'<div class="cdlg-lead">{lead}</div><div class="cdlg-grid">'
-                      f'{top_html}'
-                      f'{_close_fee_card_html(df_scope, fees_scope)}</div>'), unsafe_allow_html=True)
+    # お店の締めの表と同じく、A (A客・Aスタッフ) を上の段、B (B客・Bスタッフ) を下の段に
+    blocks = "".join(
+        f'<div class="close-card"><div class="close-head">'
+        f'<span class="close-title">{lbl}</span><span class="close-status">全卓 {len(d)}回</span></div>'
+        f'{_ab_table_html(d)}{_close_fee_by_table_html(df_scope, fees_scope) if i == 0 else ""}</div>'
+        for i, (lbl, d) in enumerate(parts))
+    st.markdown(_html(f'<div class="cdlg-lead">{lead}</div><div class="cdlg-grid">{blocks}</div>'),
+                unsafe_allow_html=True)
     _step_label("着順表", "回の番号の下は記録した時刻")
     if df_scope.empty:
         st.info("この時点までの対局はありません。")
