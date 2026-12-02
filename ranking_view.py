@@ -118,6 +118,25 @@ button[role="tab"][aria-selected="true"] {
     font-weight: 800 !important;
 }
 .stButton button[kind="primary"]:hover { background: #173b2c !important; }
+/* ゲーム代を集める・集める・やめる: 下に側面のある「キー」にして、押すと沈む (押したのが分かるように) */
+.st-key-fee_start button, .st-key-fee_do button, .st-key-fee_cancel button {
+    border: 2px solid var(--brown) !important;
+    box-shadow: 0 5px 0 #0f2a1f !important;
+    transform: translateY(0);
+    transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background 0.1s !important;
+    margin-bottom: 5px;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+.st-key-fee_start button { color: var(--brown) !important; font-weight: 800 !important; }
+.st-key-fee_cancel button { border-color: #9aa59d !important; box-shadow: 0 5px 0 #9aa59d !important; }
+.st-key-fee_start button:active, .st-key-fee_do button:active, .st-key-fee_cancel button:active {
+    transform: translateY(5px);
+    box-shadow: 0 0 0 #0f2a1f !important;
+    transition-duration: 0.03s !important;
+}
+.st-key-fee_start button:active { background: #dfe9e2 !important; }
+.st-key-fee_do button:active { background: #173b2c !important; }
 /* 使えない状態: 読める濃さを保ちつつ、点線枠で「まだ押せない」と分かるように */
 .stButton button:disabled, .stButton button[kind="primary"]:disabled {
     background: var(--taupe) !important;
@@ -2616,12 +2635,10 @@ def render_fee_collect_section(df_all, fees, table_no, today):
         info = calc_game_fee(df_open)
         open_total = info["total"]
         _step_label(f"{table_no}卓のゲーム代", "集めると着順表に区切りが入ります")
-        # 締めの表と同じ A・B の2段の表 (Aスタッフゲームバックは1日の締めのものなので、ここには出さない)
-        lines = _ab_table_html(df_open, as_back=False)
+        # 内訳は下の着順表のゲーム代の行 (A・B の表) で見られるので、ここは合計だけ
         st.markdown(_html(f"""
             <div class="fee-box">
               <div class="fee-box-title">前回の集金から <b>{info["games"]}回</b>：ゲーム代 <b class="fee-box-total">{info["total"]}枚</b></div>
-              {lines}
               <div class="fee-rule">{FEE_RULE_TEXT}</div>
             </div>
         """), unsafe_allow_html=True)
