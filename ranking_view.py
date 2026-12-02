@@ -194,6 +194,21 @@ button[data-testid="stBaseButton-pillsActive"] {
 }
 button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 
+/* ゲーム代バック (備考) の3つのボタン: 同じ幅で横いっぱいに。狭い画面では文字を2行に折り返す */
+[class*="st-key-memo_"] .stButtonGroup, [class*="st-key-fix_"][class*="_memo"] .stButtonGroup { width: 100% !important; max-width: none !important; }
+[class*="st-key-memo_"] .stButtonGroup div:has(> button),
+[class*="st-key-fix_"][class*="_memo"] .stButtonGroup div:has(> button) {
+    display: flex !important; flex: 1 1 100% !important; width: 100% !important; max-width: none !important;
+    flex-wrap: nowrap !important; gap: 8px !important;
+}
+[class*="st-key-memo_"] .stButtonGroup button, [class*="st-key-fix_"][class*="_memo"] .stButtonGroup button {
+    flex: 1 1 0 !important; min-width: 0 !important; min-height: 48px !important; margin: 0 !important;
+    padding: 0.2rem 0.35rem !important; border-radius: var(--radius) !important; white-space: normal !important;
+}
+[class*="st-key-memo_"] .stButtonGroup button p, [class*="st-key-fix_"][class*="_memo"] .stButtonGroup button p {
+    white-space: normal !important; line-height: 1.25 !important; font-size: 0.88rem !important; text-align: center;
+    word-break: keep-all !important; overflow-wrap: normal !important;   /* 折り返すのは「東１終了」と「−1枚」の間だけ */
+}
 /* 着順の欄: 枠で囲んだカード。席ごとに線で区切り、席と名前を太く */
 .st-key-rank_area {
     background: #e4efe7; border: 3px solid #1f4d3a; border-radius: 16px;
@@ -2323,8 +2338,8 @@ def page_input():
     # --- 備考 (タップで選ぶ。複数選べる。保存すると空に戻る) ---
     memo_sel = st.pills(
         "ゲーム代バック", MEMO_OPTIONS, selection_mode="multi",
-        format_func=lambda m: f"{m}（−{NOTE_DISCOUNTS[m]}枚）",
-        key=f"memo_{table_no}_{ss['input_round']}",
+        format_func=lambda m: f"{m}  \n−{NOTE_DISCOUNTS[m]}枚",
+        key=f"memo_{table_no}_{ss['input_round']}", width="stretch",
     ) or []
     memo = MEMO_SEP.join(m for m in MEMO_OPTIONS if m in memo_sel)
     if memo_sel:
@@ -2548,7 +2563,8 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
                     key=_rank_key(mkey, s), on_change=_on_rank_change, args=(mkey, s), width="stretch")
                 new_rank[s] = int(v) if v is not None else None
         memo_sel = st.pills("備考", MEMO_OPTIONS, selection_mode="multi",
-                            format_func=lambda m: f"{m}（−{NOTE_DISCOUNTS[m]}枚）", key=f"fix_{gno}_memo") or []
+                            format_func=lambda m: f"{m}  \n−{NOTE_DISCOUNTS[m]}枚", key=f"fix_{gno}_memo",
+                            width="stretch") or []
         # 備考は選べる項目だけを入れ直す (それ以外の書き込みがあれば残す)
         other = _normalize_note(row.get("備考", ""))
         for t in MEMO_OPTIONS:
