@@ -360,6 +360,38 @@ hr { border-color: var(--border) !important; }
 /* 計算中に Streamlit が部品を薄くするのを止める (保存中のリングが見えにくくなるため) */
 .st-key-action_bar [data-testid="stElementContainer"] { opacity: 1 !important; }
 
+/* ---------- 画面の切り替え (フェード)。タブを切り替えると中身がふわっと出る ---------- */
+/* transform を使うと下に固定した操作ボタン (sticky) などがずれるので、透明度だけを動かす */
+@keyframes pine-fade { from { opacity: 0; } to { opacity: 1; } }
+[data-baseweb="tab-panel"] { animation: pine-fade 0.22s ease-out; }
+
+/* ---------- 取り消し付きスナックバー (保存した直後、画面の下の操作ボタンのすぐ上に浮かせて出す) ---------- */
+/* 保存して空席にすると上の欄が縮んで画面の位置がずれるので、流れに置かず画面に固定する (下の部品も動かない) */
+.st-key-undo_bar {
+    position: fixed !important; left: 12px; right: 12px; bottom: calc(124px + env(safe-area-inset-bottom));
+    z-index: 60; width: auto !important; max-width: 536px; margin: 0 auto;
+    display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important;
+    background: #2b2422; color: #ffffff; border-radius: 12px; padding: 6px 6px 6px 14px !important;
+    box-shadow: 0 6px 18px rgba(43,36,34,0.35); max-height: 120px; overflow: hidden;
+    animation: snack-in 0.25s ease-out, snack-out 0.35s ease-in var(--snack-left, 10s) forwards;
+}
+.st-key-undo_bar > div { width: auto !important; }
+.st-key-undo_bar > div:first-child { flex: 1 1 auto; min-width: 0; }
+.st-key-undo_bar > div:last-child { flex: none; }
+.st-key-undo_bar .snack-text { color: #ffffff; font-size: 0.86rem; line-height: 1.35; }
+.st-key-undo_bar .snack-text small { display: block; color: #e6dcd6; font-size: 0.74rem; }
+.st-key-undo_bar .stButton button {
+    background: transparent !important; color: #ffd98a !important; border: 1px solid #ffd98a !important;
+    min-height: 40px !important; padding: 0 0.9rem !important; font-weight: 800 !important; white-space: nowrap;
+}
+.st-key-undo_bar .stButton button p { color: #ffd98a !important; font-weight: 800 !important; }
+@keyframes snack-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes snack-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+    [data-baseweb="tab-panel"] { animation: none; }
+    .st-key-undo_bar { animation: snack-out 0.01s linear var(--snack-left, 10s) forwards; }
+}
+
 /* ---------- サマリバッジ (着順表タブ) ---------- */
 .summary-badge {
     display: inline-flex; align-items: center; gap: 0.4rem;
@@ -1792,6 +1824,173 @@ def get_table_status(df_today, fees, today):
     return status
 
 
+# ---------- 取り消し付きスナックバー (保存した直後に「取り消す」を出す) ----------
+UNDO_SECONDS = 10   # スナックバーを出しておく秒数
+
+
+def _undo_save(offer):
+    """
+    スナックバーの「取り消す」(on_click)。保存したばかりの1回をシートから消し、入力欄をその回の内容に戻す。
+    消すのは保存したときの GameNo の行だけ (毎回最新を読んで探す)。logs には「削除」と書く。
+    """
+    ss = st.session_state
+    ss.pop("undo_offer", None)
+    t = int(offer["table"])
+    ok, err = delete_score_row(offer["gno"], f"入力アプリ {t}卓 {offer['no']}回目 保存の取り消し: {offer['detail']}")
+    if not ok:
+        ss["save_notice"] = ("error", f"取り消せませんでした（「まちがいを直す」から消してください）: {err}")
+        return
+    ss.pop("input_last_saved", None)   # 同じ内容をすぐ保存し直せるように
+    # 入力欄を戻す: 卓・名前・着順・備考
+    ss["cur_table"] = t
+    ss["table_pick"] = t
+    for seat in SEATS:
+        ss[_seat_key(t, seat)] = offer["names"][seat]
+    _table_mem(t)["names"] = dict(offer["names"])
+    ss["input_round"] = ss.get("input_round", 0) + 1
+    names = [offer["names"][x] for x in SEATS]
+    mkey = f"{t}_{ss['input_round']}_{'|'.join(names)}"
+    for seat in SEATS:
+        ss[_rank_key(mkey, seat)] = offer["ranks"][seat]
+    ss.setdefault("rank_prev", {})[mkey] = dict(offer["ranks"])
+    ss[f"memo_{t}_{ss['input_round']}"] = list(offer["memo"])
+    ss["input_flash"] = f"{t}卓の{offer['no']}回目の保存を取り消しました（入力を元に戻しました）"
+
+
+def _render_undo_bar(slot, offer):
+    """
+    スナックバーを出す (場所はお知らせの枠だが、CSS で画面の下の操作ボタンの上に固定して浮かせる)。
+    UNDO_SECONDS たつと CSS で消え、次に画面が動いたときに session_state からも消える
+    """
+    left = max(0.5, UNDO_SECONDS - (time.time() - offer["t"]))
+    with slot.container():
+        with st.container(key="undo_bar"):
+            st.markdown(_html(
+                f'<style>.st-key-undo_bar {{ --snack-left: {left:.1f}s; }}</style>'
+                f'<div class="snack-text">✅ {table_mark(offer["table"])} {int(offer["table"])}卓 '
+                f'{offer["no"]}回目を保存しました<small>{html_escape(offer["result"])}</small></div>'),
+                unsafe_allow_html=True)
+            st.button("取り消す", key="undo_btn", on_click=_undo_save, args=(offer,),
+                      help="保存したこの回を消して、入力欄を元に戻します")
+
+
+# ---------- 今日の記録の一覧 (行を左にスワイプ、またはタップすると「直す」「消す」が出る) ----------
+SWIPE_HTML = """
+<div class="hint">行を左にスワイプ（またはタップ）すると「直す」「消す」が出ます</div>
+<ul class="list" id="list"></ul>
+"""
+
+SWIPE_CSS = """
+:host { display: block; }
+* { box-sizing: border-box; }
+.hint { font-size: 12px; color: #5a504a; margin: 0 0 6px;
+        font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; }
+.list { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; overscroll-behavior: contain;
+        border: 1px solid #d9d0ca; border-radius: 12px; background: #f8f6f5;
+        font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; }
+.row { position: relative; overflow: hidden; border-bottom: 1px solid #e6dfdb; }
+.row:last-child { border-bottom: none; }
+.acts { position: absolute; inset: 0 0 0 auto; display: flex; }
+.acts button { width: 72px; border: none; color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer;
+               font-family: inherit; }
+.acts .fix { background: #6e5236; }
+.acts .del { background: #9a2f2f; }
+.acts button:focus-visible { outline: 3px solid #2b2422; outline-offset: -3px; }
+.front { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 52px;
+         padding: 8px 12px; background: #f8f6f5; color: #2b2422; touch-action: pan-y; user-select: none;
+         -webkit-user-select: none; cursor: grab; transition: transform 0.2s ease-out; }
+.front.drag { transition: none; }
+.row.sel .front { background: #efe6dc; }
+.no { flex: none; min-width: 44px; font-weight: 800; font-size: 14px; }
+.no small { display: block; font-weight: 400; font-size: 11px; color: #5a504a; }
+.txt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.memo { display: inline-block; margin-left: 4px; font-size: 11px; color: #9a2f2f; font-weight: 700; }
+.chev { flex: none; color: #8a7e77; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .front { transition: none; } }
+"""
+
+SWIPE_JS = """
+export default function (component) {
+    const { data, parentElement, setTriggerValue } = component;
+    const list = parentElement.querySelector("#list");
+    const OPEN = 144;   // 開いたときにずらす幅 (ボタン2つ分)
+    let openRow = null;
+
+    const close = (row) => { if (row) { row.front.style.transform = ""; row.el.classList.remove("open"); } };
+    const open = (row) => {
+        if (openRow && openRow !== row) close(openRow);
+        row.front.style.transform = `translateX(-${OPEN}px)`;
+        row.el.classList.add("open");
+        openRow = row;
+    };
+    const send = (act, gno) => setTriggerValue("act", { act, gno, at: Date.now() });
+
+    list.innerHTML = "";
+    for (const r of data.rows) {
+        const el = document.createElement("li");
+        el.className = "row" + (r.gno === data.selected ? " sel" : "");
+        el.innerHTML = `<div class="acts"><button type="button" class="fix">直す</button>`
+            + `<button type="button" class="del">消す</button></div>`
+            + `<div class="front" role="button" tabindex="0"><span class="no"></span>`
+            + `<span class="txt"></span><span class="chev" aria-hidden="true">‹</span></div>`;
+        const front = el.querySelector(".front");
+        el.querySelector(".no").innerHTML = `${r.no}回目<small>${r.time}</small>`;
+        const txt = el.querySelector(".txt");
+        txt.textContent = r.text;
+        if (r.memo) { const m = document.createElement("span"); m.className = "memo"; m.textContent = r.memo; txt.appendChild(m); }
+        front.setAttribute("aria-label", `${r.no}回目 ${r.time} ${r.text}。押すと直す・消すが出ます`);
+        const row = { el, front };
+        el.querySelector(".fix").onclick = () => send("fix", r.gno);
+        el.querySelector(".del").onclick = () => send("delete", r.gno);
+
+        // 指 (またはマウス) で横にずらす。縦の動きはスクロールに任せる
+        let x0 = null, y0 = null, dx = 0, base = 0, dragging = false;
+        front.addEventListener("pointerdown", (e) => {
+            x0 = e.clientX; y0 = e.clientY; dx = 0; dragging = false;
+            base = el.classList.contains("open") ? -OPEN : 0;
+        });
+        front.addEventListener("pointermove", (e) => {
+            if (x0 === null) return;
+            const mx = e.clientX - x0, my = e.clientY - y0;
+            if (!dragging) {
+                if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(my)) {
+                    if (Math.abs(my) > 10) x0 = null;   // 縦のスクロール
+                    return;
+                }
+                dragging = true;
+                front.classList.add("drag");
+                front.setPointerCapture(e.pointerId);
+            }
+            dx = mx;
+            const pos = Math.max(-OPEN - 24, Math.min(0, base + dx));
+            front.style.transform = `translateX(${pos}px)`;
+        });
+        const end = () => {
+            if (x0 === null) return;
+            x0 = null;
+            front.classList.remove("drag");
+            if (!dragging) return;
+            const pos = base + dx;
+            if (pos < -OPEN / 2) open(row); else { close(row); if (openRow === row) openRow = null; }
+            front.dataset.dragged = "1";
+            setTimeout(() => { delete front.dataset.dragged; }, 50);
+        };
+        front.addEventListener("pointerup", end);
+        front.addEventListener("pointercancel", end);
+        const toggle = () => {
+            if (front.dataset.dragged) return;
+            if (el.classList.contains("open")) { close(row); openRow = null; } else open(row);
+        };
+        front.addEventListener("click", toggle);
+        front.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+        list.appendChild(el);
+    }
+}
+"""
+
+_swipe_list = st.components.v2.component("pine_swipe_list", html=SWIPE_HTML, css=SWIPE_CSS, js=SWIPE_JS)
+
+
 def page_input():
     with st.spinner("データ読込中..."):
         df_all = load_score_data()
@@ -1981,8 +2180,14 @@ def page_input():
     saving = save_request if can_save else None
     with st.container(key="action_bar"):
         notice_slot = st.empty()   # 場所を固定 (お知らせの有無で下のボタンが作り直されないように)
+        undo_offer = ss.get("undo_offer")
+        if undo_offer and time.time() - undo_offer["t"] > UNDO_SECONDS:
+            ss.pop("undo_offer", None)
+            undo_offer = None
         if save_notice:
             (notice_slot.error if save_notice[0] == "error" else notice_slot.warning)(save_notice[1])
+        elif undo_offer and not saving:
+            _render_undo_bar(notice_slot, undo_offer)
         st.markdown(_html(f'<div class="bar-target">入力先 {table_tag_html(table_no)}'
                           f'<span>セット{int(set_no)}・{games_here + 1}回目</span></div>'),
                     unsafe_allow_html=True)
@@ -2021,7 +2226,14 @@ def page_input():
                 ss["input_last_saved"] = (signature, time.time())
                 order = sorted(SEATS, key=lambda s: ranks[s])
                 result = " → ".join(seat_info[s]["name"] for s in order)
-                ss["input_flash"] = f"{table_mark(table_no)} {int(table_no)}卓に保存しました  \n{result}"   # 行末の空白2つで改行
+                # 保存できたお知らせは、操作ボタンのすぐ上のスナックバー (「取り消す」付き)
+                ss["undo_offer"] = {
+                    "gno": saved_no, "table": int(table_no), "no": games_here + 1, "t": time.time(),
+                    "result": result, "names": {s: seat_info[s]["name"] for s in SEATS},
+                    "ranks": {s: int(ranks[s]) for s in SEATS}, "memo": list(memo_sel),
+                    "detail": " / ".join(f"{SEAT_LABELS[s]} {seat_info[s]['name']}({seat_info[s]['type']}) {ranks[s]}着"
+                                         for s in SEATS) + (f" / 備考 {memo}" if memo else ""),
+                }
                 ss["input_round"] += 1
                 ss["input_pending_reset"] = {"table": int(table_no), "seats": saving == "reset"}
             else:
@@ -2090,15 +2302,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
     df_o = _sheet_order(df_tbl, cuts)
     rows = {int(r["GameNo"]): r for r in df_o.to_dict("records")}
 
-    def _label(g):
-        r = rows[g]
-        order = sorted(SEATS, key=lambda s: _int_rank(r.get(f"{s}着順")) or 9)
-        tops = " → ".join(str(r.get(f"{s}さん", "")).strip() for s in order)
-        t = r.get("日時Obj")
-        hhmm = t.strftime("%H:%M") if pd.notna(t) else ""
-        return f"{r['_no']}回目（{hhmm}）{tops}"
-
-    _step_label("まちがいを直す", "着順・名前・備考を直せます")
+    _step_label("まちがいを直す")
     pick_key = f"fix_pick_{table_no}"
 
     def _cleanup(g):
@@ -2114,9 +2318,35 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
         _cleanup(done)
     if ss.get(pick_key) is not None and ss[pick_key] not in rows:
         ss[pick_key] = None   # 消した回など
-    gno = st.selectbox("直す回", sorted(rows, key=lambda g: -rows[g]["_no"]), index=None,
-                       placeholder="直す回を選ぶ（新しい順）", format_func=_label, key=pick_key,
-                       label_visibility="collapsed")
+
+    # 回の一覧 (新しい順)。行を左にスワイプ (またはタップ) すると「直す」「消す」が出る。
+    # pick_key はウィジェットのキーではない普通の値なので、いつ書き換えてもよい
+    list_key = f"swipe_{table_no}"
+
+    def _on_act():
+        act = ss[list_key].act
+        if not act or int(act.get("gno", -1)) not in rows:
+            return
+        g = int(act["gno"])
+        prev = ss.get(pick_key)
+        if prev is not None and prev != g:
+            _cleanup(prev)
+        ss[pick_key] = g
+        if act.get("act") == "delete":
+            ss["fix_del_confirm"] = g
+        else:
+            ss.pop("fix_del_confirm", None)
+
+    items = []
+    for g in sorted(rows, key=lambda g: -rows[g]["_no"]):
+        r = rows[g]
+        order = sorted(SEATS, key=lambda s: _int_rank(r.get(f"{s}着順")) or 9)
+        t = r.get("日時Obj")
+        items.append({"gno": int(g), "no": int(r["_no"]), "time": t.strftime("%H:%M") if pd.notna(t) else "",
+                      "text": " → ".join(str(r.get(f"{s}さん", "")).strip() for s in order),
+                      "memo": "・".join(note_tags(r.get("備考", "")))})
+    _swipe_list(key=list_key, on_act_change=_on_act, data={"rows": items, "selected": ss.get(pick_key)})
+    gno = ss.get(pick_key)
     if gno is None:
         return
     row = rows[gno]

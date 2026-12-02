@@ -634,6 +634,28 @@ hide_style = """
     }
 
     /* ========== 統計テーブル ========== */
+    /* ========== 画面の切り替え (フェード) と 読み込み中のスケルトン ==========
+       ページ (.st-key-pg_*) やタブを切り替えたとき、中身がふわっと出てくる。
+       transform を使うと position:fixed の部品がずれるので、透明度だけを動かす */
+    @keyframes pine-fade { from { opacity: 0; } to { opacity: 1; } }
+    [class*="st-key-pg_"], [data-baseweb="tab-panel"] { animation: pine-fade 0.22s ease-out; }
+    /* 読み込みがすぐ終わるときにチラつかないよう、0.3秒たってから出す */
+    .skel { padding: 0.4rem 0 1rem; animation: pine-fade 0.2s ease-out 0.3s both; }
+    .skel-bar {
+        height: 14px; margin: 0 0 12px; border-radius: 8px;
+        background: linear-gradient(90deg, #d4c9c3 0%, #e8e1dd 50%, #d4c9c3 100%);
+        background-size: 200% 100%; animation: pine-shimmer 1.2s ease-in-out infinite;
+    }
+    .skel-bar.title { height: 30px; width: 55%; margin-bottom: 18px; }
+    .skel-bar.card { height: 92px; border-radius: 14px; }
+    .skel-bar.short { width: 70%; }
+    .skel-note { font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0.8rem; }
+    @keyframes pine-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+    @media (prefers-reduced-motion: reduce) {
+        [class*="st-key-pg_"], [data-baseweb="tab-panel"] { animation: none; }
+        .skel-bar { animation: none; }
+    }
+
     /* ========== はみ出さない表 (show_table) ========== */
     .fit-wrap {
         width: 100%;
@@ -9571,15 +9593,47 @@ def page_ranking():
 if "page" not in st.session_state:
     st.session_state["page"] = "home"
 
+SKELETON_HTML = """
+<div class="skel" role="status" aria-label="読み込み中">
+  <div class="skel-note">スプレッドシートを読み込んでいます…</div>
+  <div class="skel-bar title"></div>
+  <div class="skel-bar card"></div>
+  <div class="skel-bar"></div><div class="skel-bar short"></div>
+  <div class="skel-bar card"></div>
+  <div class="skel-bar"></div><div class="skel-bar short"></div>
+</div>
+"""
+
+
+def _read_is_cold():
+    """これからシートを読みに行く (60秒の置き場が空か古い) なら True。そのときだけスケルトンを出す"""
+    try:
+        store = _read_store()
+        return (not store["disabled"]) and (store["data"] is None or time.time() - store["time"] > _READ_TTL)
+    except Exception:
+        return False
+
+
+PAGES = {
+    "home": page_home, "personal": page_personal, "history": page_history,
+    "versus2": page_versus2, "versus3": page_versus3, "edit": page_edit,
+    "ranking": page_ranking, "monthly": page_monthly, "sheets": page_sheets,
+    "profitpt": page_profit_pt,
+}
 page = st.session_state["page"]
-if page == "home":       page_home()
-elif page == "personal": page_personal()
-elif page == "history":  page_history()
-elif page == "versus2":  page_versus2()
-elif page == "versus3":  page_versus3()
-elif page == "edit":     page_edit()
-elif page == "ranking":  page_ranking()
-elif page == "monthly":  page_monthly()
-elif page == "sheets":   page_sheets()
-elif page == "profitpt": page_profit_pt()
-else:                    page_home()
+if page not in PAGES:
+    page = "home"
+
+# 読み込み中のスケルトン: 通信が必要なときだけ、灰色の仮の枠を出して先に読み込む (読み終わったら消す)
+_skel = st.empty()
+if _read_is_cold():
+    _skel.markdown(_html(SKELETON_HTML), unsafe_allow_html=True)
+    try:
+        _get_batch()
+    except Exception:
+        pass   # 読み込みの失敗は、各ページの読み込みで今までどおり扱う
+    _skel.empty()
+
+# ページごとに別の箱に入れる (ページが変わると箱が作り直され、CSS のフェードが効く)
+with st.container(key=f"pg_{page}"):
+    PAGES[page]()
