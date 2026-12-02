@@ -45,24 +45,24 @@ st.set_page_config(
 CUSTOM_CSS = """
 <style>
 /* ==========================================================
-   デザイン: 「平らなキー」(温かいベージュ × フラットな白いキー × こげ茶のアクセント)
+   デザイン: 「平らなキー」(卓の緑 × 牌の白 × 明るい灰緑の背景。2026-12-03〜)
    - Streamlit のテーマ (config.toml はメインアプリと共通のダーク) に左右されないよう、
      画面に出る部品の色はすべてここで固定している。
    - 文字と背景のコントラスト比は 4.5 以上を目安にする。
    ========================================================== */
 :root {
-    --bg-main: #e9e4e2;      /* 画面の背景 */
-    --bg-card: #f1edec;      /* カード */
-    --key: #f8f6f5;          /* 平らなキー */
-    --key-press: #efe9e6;
-    --border: #dcd5d2;
-    --text-primary: #2b2422; /* 本文 (背景とのコントラスト比 約13) */
-    --text-muted: #62574f;   /* 補足 (約5.6) */
-    --brown: #6e5236;        /* 主ボタン「保存して次へ」 */
-    --brown-active: #8a6642; /* 選ばれているキー・チップ */
-    --brown-ring: #caa073;
-    --taupe: #d9d0ca;        /* 控えめなボタン */
-    --accent: #8a6642;
+    --bg-main: #eceee9;      /* 画面の背景 */
+    --bg-card: #f4f5f1;      /* カード */
+    --key: #fbfbf7;          /* 平らなキー */
+    --key-press: #eef1ec;
+    --border: #cfd5cf;
+    --text-primary: #1d2320; /* 本文 (背景とのコントラスト比 約13) */
+    --text-muted: #56605a;   /* 補足 (約5.6) */
+    --brown: #1f4d3a;        /* 主ボタン「保存して次へ」 */
+    --brown-active: #2f6b52; /* 選ばれているキー・チップ */
+    --brown-ring: #8fbfa6;
+    --taupe: #d3d9d3;        /* 控えめなボタン */
+    --accent: #2f6b52;
     --radius: 12px;
     --mono: "SF Mono", "Menlo", "Roboto Mono", "Consolas", monospace;
 }
@@ -105,7 +105,7 @@ button[role="tab"][aria-selected="true"] {
     border: 1px solid transparent !important;
     border-radius: var(--radius) !important;
     font-weight: 700 !important;
-    box-shadow: 0 1px 0 rgba(60,40,30,0.06) !important;
+    box-shadow: 0 1px 0 rgba(20,40,30,0.06) !important;
     transition: background 0.1s !important;
     min-height: 48px !important;
 }
@@ -117,15 +117,15 @@ button[role="tab"][aria-selected="true"] {
     color: #ffffff !important;
     font-weight: 800 !important;
 }
-.stButton button[kind="primary"]:hover { background: #5f462e !important; }
+.stButton button[kind="primary"]:hover { background: #173b2c !important; }
 /* 使えない状態: 読める濃さを保ちつつ、点線枠で「まだ押せない」と分かるように */
 .stButton button:disabled, .stButton button[kind="primary"]:disabled {
     background: var(--taupe) !important;
-    color: #4f4540 !important;
-    border: 1px dashed #a89b93 !important;
+    color: #47514b !important;
+    border: 1px dashed #9aa59d !important;
     box-shadow: none !important; cursor: not-allowed !important;
 }
-.stButton button:disabled * { color: #4f4540 !important; }
+.stButton button:disabled * { color: #47514b !important; }
 
 /* ---------- タイプ・着順のボタン (segmented control) を「離れた平らなキー」に ---------- */
 [data-testid="stElementContainer"]:has(> [data-testid="stButtonGroup"]) { width: 100% !important; }
@@ -145,7 +145,7 @@ button[data-testid="stBaseButton-segmented_control"] {
     background: var(--key) !important;
     color: var(--text-primary) !important;
     border: 1px solid transparent !important;
-    box-shadow: 0 1px 0 rgba(60,40,30,0.06) !important;
+    box-shadow: 0 1px 0 rgba(20,40,30,0.06) !important;
 }
 button[data-testid="stBaseButton-segmented_control"] * { color: var(--text-primary) !important; }
 button[data-testid="stBaseButton-segmented_controlActive"] {
@@ -156,10 +156,10 @@ button[data-testid="stBaseButton-segmented_controlActive"] {
 }
 button[data-testid="stBaseButton-segmented_controlActive"] * { color: #ffffff !important; }
 button[data-testid^="stBaseButton-segmented_control"]:disabled {
-    background: var(--taupe) !important; border: 1px dashed #a89b93 !important; opacity: 1 !important;
+    background: var(--taupe) !important; border: 1px dashed #9aa59d !important; opacity: 1 !important;
 }
-button[data-testid^="stBaseButton-segmented_control"]:disabled * { color: #4f4540 !important; }
-/* 備考の選択 (st.pills): 平らなキー。選んだものはこげ茶 */
+button[data-testid^="stBaseButton-segmented_control"]:disabled * { color: #47514b !important; }
+/* 備考の選択 (st.pills): 平らなキー。選んだものは卓の緑 */
 button[data-testid^="stBaseButton-pills"] {
     border-radius: 999px !important; min-height: 40px !important; padding: 0 0.9rem !important;
     transition: none !important;
@@ -181,6 +181,31 @@ button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 .st-key-rank_area button[data-testid^="stBaseButton-segmented_control"] p {
     font-size: 1.1rem !important; font-weight: 800 !important;
 }
+/* 着順のキー: 選んだ着順は「牌」の形 (白い面 + 下に緑の牌の背。1着=赤 2着=青 3着=黒)。まだのキーは平らな灰緑 */
+.st-key-rank_area button[data-testid="stBaseButton-segmented_control"],
+.st-key-fix_rank_area button[data-testid="stBaseButton-segmented_control"] {
+    background: #e3e7e2 !important; box-shadow: none !important; border: 1px solid #cfd5cf !important;
+}
+.st-key-rank_area button[data-testid="stBaseButton-segmented_controlActive"],
+.st-key-fix_rank_area button[data-testid="stBaseButton-segmented_controlActive"] {
+    background: #fbfbf7 !important; border: 1px solid #c3cbc4 !important;
+    box-shadow: 0 5px 0 #2f6b52 !important; transform: translateY(-3px);
+}
+.st-key-rank_area button[data-testid="stBaseButton-segmented_controlActive"]:nth-child(1) *,
+.st-key-fix_rank_area button[data-testid="stBaseButton-segmented_controlActive"]:nth-child(1) * { color: #b3261e !important; }
+.st-key-rank_area button[data-testid="stBaseButton-segmented_controlActive"]:nth-child(2) *,
+.st-key-fix_rank_area button[data-testid="stBaseButton-segmented_controlActive"]:nth-child(2) * { color: #23507a !important; }
+.st-key-rank_area button[data-testid="stBaseButton-segmented_controlActive"]:nth-child(3) *,
+.st-key-fix_rank_area button[data-testid="stBaseButton-segmented_controlActive"]:nth-child(3) * { color: #1d2320 !important; }
+.st-key-rank_area button[data-testid^="stBaseButton-segmented_controlActive"] p { font-weight: 900 !important; }
+
+/* 着順の牌 (選手チップの中など)。メインアプリの .rk と同じ */
+.rk {
+    display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.9em;
+    border-radius: 4px; background: #fbfbf7; border: 1px solid #c3cbc4; box-shadow: 0 2px 0 #2f6b52;
+    font-weight: 900; line-height: 1; margin: 0 2px 2px 0; vertical-align: middle; font-family: inherit;
+}
+.rk1 { color: #b3261e !important; } .rk2 { color: #23507a !important; } .rk3 { color: #1d2320 !important; }
 
 /* ---------- 入力欄 (名前・卓番・日付・備考) ---------- */
 [data-baseweb="select"] > div, [data-baseweb="input"], [data-baseweb="base-input"],
@@ -197,36 +222,36 @@ button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 }
 [data-baseweb="select"] svg { fill: var(--text-muted) !important; color: var(--text-muted) !important; }
 input::placeholder, textarea::placeholder {
-    color: #6d625c !important; -webkit-text-fill-color: #6d625c !important; opacity: 1 !important;
+    color: #5f6862 !important; -webkit-text-fill-color: #5f6862 !important; opacity: 1 !important;
 }
 [data-baseweb="select"] [id$="placeholder"], [data-baseweb="select"] div[aria-hidden="true"] {
-    color: #6d625c !important; -webkit-text-fill-color: #6d625c !important;
+    color: #5f6862 !important; -webkit-text-fill-color: #5f6862 !important;
 }
 input:disabled, textarea:disabled {
-    color: #5a504a !important; -webkit-text-fill-color: #5a504a !important; opacity: 1 !important;
+    color: #525c56 !important; -webkit-text-fill-color: #525c56 !important; opacity: 1 !important;
 }
 button[data-testid^="stNumberInputStep"] {
     background: var(--bg-card) !important; color: var(--text-primary) !important; border: none !important;
 }
 button[data-testid^="stNumberInputStep"] svg { color: inherit !important; fill: currentColor !important; }
-button[data-testid^="stNumberInputStep"]:disabled { color: #9a8f88 !important; }
+button[data-testid^="stNumberInputStep"]:disabled { color: #8b948d !important; }
 /* 入力欄の見出し */
 [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] * {
     color: var(--text-muted) !important; opacity: 1 !important; font-weight: 700 !important;
 }
 /* プルダウンの候補一覧 (画面の外側に出る部品なので個別に) */
 [data-baseweb="popover"] ul, [data-baseweb="popover"] [role="listbox"], [data-baseweb="menu"] {
-    background: #fbf9f8 !important;
+    background: #fdfdfa !important;
 }
 [data-baseweb="popover"] li, [data-baseweb="popover"] [role="option"] {
-    background: #fbf9f8 !important; color: var(--text-primary) !important;
+    background: #fdfdfa !important; color: var(--text-primary) !important;
 }
 [data-baseweb="popover"] li *, [data-baseweb="popover"] [role="option"] * { color: var(--text-primary) !important; }
 [data-baseweb="popover"] li:hover, [data-baseweb="popover"] [role="option"][aria-selected="true"],
-[data-baseweb="popover"] li[aria-selected="true"] { background: #efe4d8 !important; }
+[data-baseweb="popover"] li[aria-selected="true"] { background: #dfeae2 !important; }
 /* カレンダー (日付) */
 [data-baseweb="calendar"], [data-baseweb="calendar"] > div, [data-baseweb="datepicker"] {
-    background: #fbf9f8 !important; color: var(--text-primary) !important;
+    background: #fdfdfa !important; color: var(--text-primary) !important;
 }
 [data-baseweb="calendar"] * { color: var(--text-primary) !important; }
 [data-baseweb="calendar"] [aria-selected="true"], [data-baseweb="calendar"] [aria-selected="true"] * {
@@ -272,7 +297,7 @@ hr { border-color: var(--border) !important; }
     width: 100% !important; max-width: 480px !important; margin: 0 0 8px !important; box-sizing: border-box !important;
     background: #e3eee5 !important; color: #1c4a31 !important;
     border: 1px solid #24633f !important; border-radius: var(--radius) !important;
-    box-shadow: 0 8px 24px rgba(43, 36, 34, 0.28) !important; pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(29,35,32, 0.28) !important; pointer-events: auto;
     animation: toast-down 0.3s ease-out;
 }
 [data-testid="stToast"] * { color: #1c4a31 !important; }
@@ -296,15 +321,15 @@ hr { border-color: var(--border) !important; }
 .chip {
     position: relative; background: var(--key); border-radius: var(--radius);
     padding: 0.5rem 0.3rem 0.45rem; text-align: center; min-height: 58px;
-    box-shadow: 0 1px 0 rgba(60,40,30,0.06); border: 2px solid transparent;
+    box-shadow: 0 1px 0 rgba(20,40,30,0.06); border: 2px solid transparent;
 }
 .chip-seat { font-size: 0.66rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; }
 .chip-name { font-size: 0.92rem; font-weight: 800; color: var(--text-primary); line-height: 1.25;
              overflow: hidden; overflow-wrap: anywhere;   /* 長い名前は2行まで。入らない分は「…」 */
              display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .chip-sub { font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); margin-top: 1px; }
-.chip.empty .chip-name { color: #6d625c; font-weight: 700; }
-.chip.done { background: #e2dcd9; }
+.chip.empty .chip-name { color: #5f6862; font-weight: 700; }
+.chip.done { background: #dde2dd; }
 .chip.active { background: var(--brown-active); border-color: var(--brown-ring); }
 .chip.active .chip-seat, .chip.active .chip-name, .chip.active .chip-sub { color: #ffffff; }
 .chip .chip-check { position: absolute; top: 4px; right: 8px; font-size: 0.75rem; color: var(--text-muted); }
@@ -347,7 +372,7 @@ hr { border-color: var(--border) !important; }
 .st-key-action_bar {
     background: var(--bg-main);
     padding: 0.5rem 0 0.6rem;
-    box-shadow: 0 -8px 12px -8px rgba(60,40,30,0.18);
+    box-shadow: 0 -8px 12px -8px rgba(20,40,30,0.18);
 }
 .st-key-action_bar [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
 .st-key-action_bar [data-testid="stColumn"] { min-width: 0 !important; }
@@ -371,15 +396,15 @@ hr { border-color: var(--border) !important; }
     position: fixed !important; left: 12px; right: 12px; bottom: calc(124px + env(safe-area-inset-bottom));
     z-index: 60; width: auto !important; max-width: 536px; margin: 0 auto;
     display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important;
-    background: #2b2422; color: #ffffff; border-radius: 12px; padding: 6px 6px 6px 14px !important;
-    box-shadow: 0 6px 18px rgba(43,36,34,0.35); max-height: 120px; overflow: hidden;
+    background: #1d2320; color: #ffffff; border-radius: 12px; padding: 6px 6px 6px 14px !important;
+    box-shadow: 0 6px 18px rgba(29,35,32,0.35); max-height: 120px; overflow: hidden;
     animation: snack-in 0.25s ease-out, snack-out 0.35s ease-in var(--snack-left, 10s) forwards;
 }
 .st-key-undo_bar > div { width: auto !important; }
 .st-key-undo_bar > div:first-child { flex: 1 1 auto; min-width: 0; }
 .st-key-undo_bar > div:last-child { flex: none; }
 .st-key-undo_bar .snack-text { color: #ffffff; font-size: 0.86rem; line-height: 1.35; }
-.st-key-undo_bar .snack-text small { display: block; color: #e6dcd6; font-size: 0.74rem; }
+.st-key-undo_bar .snack-text small { display: block; color: #dfe5e0; font-size: 0.74rem; }
 .st-key-undo_bar .stButton button {
     background: transparent !important; color: #ffd98a !important; border: 1px solid #ffd98a !important;
     min-height: 40px !important; padding: 0 0.9rem !important; font-weight: 800 !important; white-space: nowrap;
@@ -478,7 +503,7 @@ hr { border-color: var(--border) !important; }
 .paper-table .fee-detail { font-size: 0.74rem; color: #46382a; line-height: 1.45; margin-top: 2px; clear: both; }
 
 .paper-title {
-    font-weight: 800; font-size: 0.9rem; color: #2b2422;
+    font-weight: 800; font-size: 0.9rem; color: #1d2320;
     padding: 0.25rem 0.7rem; background: var(--key); border-radius: 8px 8px 0 0;
     border: 1px solid var(--border); border-bottom: none;
     display: inline-block; margin-top: 0.5rem;
@@ -1623,24 +1648,24 @@ SAVE_BTN_CSS = """
 /* 全体で52px (「クリア」と同じ)。上の面 (.face) 47px + 下に見える側面 5px。押すと面が側面の分だけ沈む */
 .save {
     display: block; width: 100%; height: 52px; padding: 0 0 5px; border: none; border-radius: 12px; cursor: pointer;
-    background: #3f2d1c; color: #ffffff; touch-action: manipulation;
+    background: #0f2a1f; color: #ffffff; touch-action: manipulation;
     -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
     font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
 }
 .face {
     height: 47px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px;
-    background: #6e5236; font-size: clamp(11px, 3.6vw, 14.4px); font-weight: 800; line-height: 1.2; white-space: nowrap;
+    background: #1f4d3a; font-size: clamp(11px, 3.6vw, 14.4px); font-weight: 800; line-height: 1.2; white-space: nowrap;
     transition: transform 0.12s ease-out;
 }
-.save:active:not(:disabled) .face, .save.busy .face { transform: translateY(5px); background: #5f462e; transition-duration: 0.03s; }
-.save:focus-visible { outline: 2px solid #6e5236; outline-offset: 2px; }
-/* 白いキー (保存して空席に)。こげ茶の「保存して次へ」と見分けられるように */
-.save.light { background: #a89b93; color: #2b2422; }
-.save.light .face { background: #f8f6f5; font-weight: 700; }
-.save.light:active:not(:disabled) .face, .save.light.busy .face { background: #efe9e6; }
-.save.light .ring { border-color: rgba(110, 82, 54, 0.3); border-top-color: #6e5236; }
+.save:active:not(:disabled) .face, .save.busy .face { transform: translateY(5px); background: #173b2c; transition-duration: 0.03s; }
+.save:focus-visible { outline: 2px solid #1f4d3a; outline-offset: 2px; }
+/* 白いキー (保存して空席に)。緑の「保存して次へ」と見分けられるように */
+.save.light { background: #9aa59d; color: #1d2320; }
+.save.light .face { background: #fbfbf7; font-weight: 700; }
+.save.light:active:not(:disabled) .face, .save.light.busy .face { background: #eef1ec; }
+.save.light .ring { border-color: rgba(31,77,58, 0.3); border-top-color: #1f4d3a; }
 /* まだ押せないとき: ほかのボタンと同じ点線枠で、平らにする (保存できた直後の ✓ の間は元の色のまま) */
-.save:disabled:not(.busy):not(.done) { padding: 0; background: #d9d0ca; color: #4f4540; border: 1px dashed #a89b93; cursor: not-allowed; }
+.save:disabled:not(.busy):not(.done) { padding: 0; background: #d3d9d3; color: #47514b; border: 1px dashed #9aa59d; cursor: not-allowed; }
 .save:disabled:not(.busy):not(.done) .face { height: 50px; background: none; }
 .save.done { cursor: default; }
 .save.busy { cursor: progress; }
@@ -1809,8 +1834,8 @@ def _step_label(left, right=""):
 def _chips_html(seat_info, ranks):
     """
     上に並べる選手チップ。
-    - 着順が決まったら「1着」などを表示し、トップの人をこげ茶で強調 (トップがゲーム代を払うので)
-    - まだ着順が無いうちは、次に名前を入れる席をこげ茶で強調
+    - 着順が決まったら「1着」などを表示し、トップの人を緑で強調 (トップがゲーム代を払うので)
+    - まだ着順が無いうちは、次に名前を入れる席を緑で強調
     """
     top = next((s for s, r in ranks.items() if r == 1), None)
     first_empty = next((s for s in SEATS if not seat_info[s]["name"]), None)
@@ -1819,7 +1844,7 @@ def _chips_html(seat_info, ranks):
     for s in SEATS:
         nm, tp = seat_info[s]["name"], seat_info[s]["type"]
         if nm:
-            sub = f"{ranks[s]}着" if s in ranks else "---"
+            sub = (f'<span class="rk rk{ranks[s]}">{ranks[s]}</span>着' if s in ranks else "---")
             sub += f"・{TYPE_SHORT.get(tp, '')}" if tp else ""
             cls = "active" if s == active else "done"
             check = '<span class="chip-check">✓</span>'
@@ -1912,31 +1937,31 @@ SWIPE_HTML = """
 SWIPE_CSS = """
 :host { display: block; }
 * { box-sizing: border-box; }
-.hint { font-size: 12px; color: #5a504a; margin: 0 0 6px;
+.hint { font-size: 12px; color: #525c56; margin: 0 0 6px;
         font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; }
 .list { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; overscroll-behavior: contain;
-        border: 1px solid #d9d0ca; border-radius: 12px; background: #f8f6f5;
+        border: 1px solid #d3d9d3; border-radius: 12px; background: #fbfbf7;
         font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; }
-.row { position: relative; overflow: hidden; border-bottom: 1px solid #e6dfdb; }
+.row { position: relative; overflow: hidden; border-bottom: 1px solid #dde2dd; }
 .row:last-child { border-bottom: none; }
 /* 閉じているときは裏のボタンを隠す (端数のずれで色が細い線になって見えるため) */
 .acts { position: absolute; inset: 0 0 0 auto; display: flex; visibility: hidden; }
 .row.open .acts, .row.moving .acts { visibility: visible; }
 .acts button { width: 72px; border: none; color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer;
                font-family: inherit; }
-.acts .fix { background: #6e5236; }
+.acts .fix { background: #1f4d3a; }
 .acts .del { background: #9a2f2f; }
-.acts button:focus-visible { outline: 3px solid #2b2422; outline-offset: -3px; }
+.acts button:focus-visible { outline: 3px solid #1d2320; outline-offset: -3px; }
 .front { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 52px;
-         padding: 8px 12px; background: #f8f6f5; color: #2b2422; touch-action: pan-y; user-select: none;
+         padding: 8px 12px; background: #fbfbf7; color: #1d2320; touch-action: pan-y; user-select: none;
          -webkit-user-select: none; cursor: grab; transition: transform 0.2s ease-out; }
 .front.drag { transition: none; }
-.row.sel .front { background: #efe6dc; }
+.row.sel .front { background: #e1ebe4; }
 .no { flex: none; min-width: 44px; font-weight: 800; font-size: 14px; }
-.no small { display: block; font-weight: 400; font-size: 11px; color: #5a504a; }
+.no small { display: block; font-weight: 400; font-size: 11px; color: #525c56; }
 .txt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .memo { display: inline-block; margin-left: 4px; font-size: 11px; color: #9a2f2f; font-weight: 700; }
-.chev { flex: none; color: #8a7e77; font-size: 16px; }
+.chev { flex: none; color: #7d8780; font-size: 16px; }
 /* 一覧が変わったときは、行を上から少しずつずらして出す */
 .row.rise { animation: rise 0.26s ease-out both; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

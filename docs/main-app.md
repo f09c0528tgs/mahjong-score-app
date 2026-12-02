@@ -65,10 +65,11 @@
 - カード類は `st.markdown(..., unsafe_allow_html=True)` で HTML を直接組み立てている。
 - **HTML を `st.markdown` に渡すときは必ず `_html()` を通すこと。** 行頭に4つ以上の空白が入った HTML は Markdown にコードブロックと解釈され、タグがそのまま画面に出る。`_html()` は改行とインデントを除去する。過去に役満回数タブでこのバグが出ている。
 - グラフは Altair。背景・目盛りの色は `configure_view(fill="#f1edec")` / `configure_axis(gridColor="#e2dbd6", labelColor="#5a504a")` に合わせる（暗い色を戻さないこと）。
+- **ホーム（2026-12-03〜）**: 卓の緑の帯（`.home-band`、ロゴと名前）の下に、「自分の成績」（個人成績だけを大きな牌のキーで。1・3・2の牌は CSS の SVG）、「みんなの順位」「お店の記録」の一覧（1枚の白い枠に行を並べる）。以前の8枚のカード（`st-key-menu-*` の CSS）は使っていない。ページの見出し（`st.title`）には絵文字を付けない。個人成績のレーティング変動では、着順を牌（`rank_tile()`）で出し、直近の着順を牌で横に並べる。
 - 配色の上書きは `hide_style` の末尾「デザイン統一 (2026-11-20)」にまとめてある（ボタン・タブ・入力欄・プルダウン・お知らせ枠・`st.metric` など）。ボタンの CSS は `.stButton button`（子孫）で書く。`st.form_submit_button` は `.stButton` ではなく `[data-testid="stFormSubmitButton"]` なので別に指定している。
-- **`st.markdown('<div class="...">')` で Streamlit の部品を囲むことはできない**（div はその場で閉じられ、部品は外に出る。空の要素ができて余白だけ増える）。部品に CSS を当てたいときは `st.container(key="...")` で囲み、Streamlit が付ける `st-key-<key>` クラスを目印にする（上部ナビ `st-key-topnav`、ホームのメニュー `st-key-home_menu` / `st-key-menu-<色>-<ページ>`）。
+- **`st.markdown('<div class="...">')` で Streamlit の部品を囲むことはできない**（div はその場で閉じられ、部品は外に出る。空の要素ができて余白だけ増える）。部品に CSS を当てたいときは `st.container(key="...")` で囲み、Streamlit が付ける `st-key-<key>` クラスを目印にする（上部ナビ `st-key-topnav`、ホームの個人成績 `st-key-hm_main`・ほかの一覧 `st-key-hm_list_<番号>`）。
 - Streamlit 1.5x では `.main .block-container` が効かない。ページ全体の余白は `[data-testid="stMainBlockContainer"]` に当てる。
-- スマホ (幅640px以下) 向けの調整は CSS 末尾の「UI改善 (2026-11)」にまとめてある: 上部ナビは横1列で横スクロール、ホームのメニューは2列、`st.metric` を並べた列は2列、`.stats-table` は文字単位で折り返さず横スクロール。タッチ端末で押した後もボタンが光ったままになる (hover が残る) のは `@media (hover: none)` で消している。
+- スマホ (幅640px以下) 向けの調整は CSS 末尾の「UI改善 (2026-11)」にまとめてある: 上部ナビは横1列で横スクロール、`st.metric` を並べた列は2列、`.stats-table` は文字単位で折り返さず横スクロール。タッチ端末で押した後もボタンが光ったままになる (hover が残る) のは `@media (hover: none)` で消している。
 - 収支管理ページ（`profitpt` / `page_profit_pt`）は閲覧だけ（2026-11-22 に入力フォームを削除。`player_profits` シートに直接書き込む）。収支ランキングの「1半荘平均」「月あたり最高/最低1半荘平均」は `compute_profit_per_game_stats()` が、月ごとの収支を同じ月（論理日付の月）の打数で割って出す。「平均着順」「トップ率」「ラス回避率」も、打数と同じく**収支が登録されている月の対局だけ**で計算する（`_monthly_ranks_by_name()`）。
 - 個人成績ページの「収支」欄も同じ `compute_profit_per_game_stats()` の値を出す（1半荘平均・打数・月あたり最高/最低1半荘平均・平均着順・トップ率・ラス回避率と、1半荘平均の店内順位）。店内順位は `PROFIT_RANK_MIN_GAMES`（20打。収支ランキングの規定打数の初期値と同じ）以上の人の中で数える。月ごとの打数・着順の付け合わせは `_profit_months_with_games()` に1本化。
   - 表は HTML（`.profit-rank`）。横スクロールで、名前の列を左に固定している。各項目の1位（表に出ている人の中。同じ値なら全員）を金色（`td.best`、文字 `#8a6100`・背景 `#fff4cf`）と👑で示す。平均着順だけは小さいほど良い。打数・月数には付けない。`PROFIT_MIN_GAMES_COLS` の項目は、規定打数（期間）に届いた人から選ぶ。

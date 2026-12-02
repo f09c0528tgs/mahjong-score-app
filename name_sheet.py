@@ -35,56 +35,56 @@ NAME_SHEET_HTML = """
 NAME_SHEET_CSS = """
 * { box-sizing: border-box; }
 button, input { font-family: inherit; -webkit-tap-highlight-color: transparent; }
-.field, .sheet { font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; color: #2b2422; }
+.field, .sheet { font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; color: #1d2320; }
 .label { font-size: 14px; margin-bottom: 4px; }
 .open {
     width: 100%; min-height: 48px; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: #f8f6f5; color: #2b2422; border: 1px solid #dcd5d2; border-radius: 10px;
+    background: #fbfbf7; color: #1d2320; border: 1px solid #cfd5cf; border-radius: 10px;
     font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere;
 }
-.open.empty { color: #62574f; font-weight: 400; }
-.open:active { background: #efe9e6; }
-.arrow { color: #62574f; flex: none; }
-button:focus-visible, .search:focus-visible { outline: 2px solid #6e5236; outline-offset: 1px; }
+.open.empty { color: #56605a; font-weight: 400; }
+.open:active { background: #eef1ec; }
+.arrow { color: #56605a; flex: none; }
+button:focus-visible, .search:focus-visible { outline: 2px solid #1f4d3a; outline-offset: 1px; }
 
 .sheet {
     position: fixed; inset: auto 0 var(--kb, 0px) 0; margin: 0 auto; padding: 0; border: none;
     width: 100%; max-width: 560px; height: min(78dvh, var(--vvh, 100dvh)); max-height: none;
-    background: #e9e4e2; border-radius: 18px 18px 0 0; overflow: hidden;
+    background: #eceee9; border-radius: 18px 18px 0 0; overflow: hidden;
 }
 .sheet[open] { animation: up 0.2s ease-out; }
-.sheet::backdrop { background: rgba(43, 36, 34, 0.45); }
+.sheet::backdrop { background: rgba(29,35,32, 0.45); }
 @keyframes up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
 .panel { height: 100%; display: flex; flex-direction: column; padding: 0 16px; }
 .head { flex: none; touch-action: none; padding: 8px 0; }
-.grip { width: 40px; height: 5px; border-radius: 99px; background: #a89b93; margin: 0 auto 6px; }
+.grip { width: 40px; height: 5px; border-radius: 99px; background: #9aa59d; margin: 0 auto 6px; }
 .head-row { display: flex; align-items: center; gap: 8px; }
 .title { flex: 1; font-size: 17px; font-weight: 800; outline: none; }
 .text-btn {
     min-height: 44px; min-width: 44px; padding: 0 12px; border: none; border-radius: 10px; cursor: pointer;
-    background: #d9d0ca; color: #2b2422; font-size: 14px; font-weight: 700;
+    background: #d3d9d3; color: #1d2320; font-size: 14px; font-weight: 700;
 }
 .text-btn[hidden] { display: none; }
 /* 16px より小さいと iPhone で入力時に画面が拡大される */
 .search {
     flex: none; width: 100%; height: 48px; padding: 0 14px; margin-bottom: 8px; font-size: 16px;
-    background: #f8f6f5; color: #2b2422; border: 1px solid #a89b93; border-radius: 10px;
+    background: #fbfbf7; color: #1d2320; border: 1px solid #9aa59d; border-radius: 10px;
 }
-.search::placeholder { color: #62574f; opacity: 1; }
-/* タイプの切り替えバー。白文字・こげ茶の層 (.thumb) を同じ位置に重ね、見える範囲 (clip-path) だけを
+.search::placeholder { color: #56605a; opacity: 1; }
+/* タイプの切り替えバー。白文字・緑の層 (.thumb) を同じ位置に重ね、見える範囲 (clip-path) だけを
    一覧のスライドに合わせて動かす。動いている途中でも、文字はどの位置でも読める */
 .tabs {
     flex: none; position: relative; margin-bottom: 6px; border-radius: 12px; overflow: hidden;
-    background: #d9d0ca; touch-action: none; user-select: none; -webkit-user-select: none;
+    background: #d3d9d3; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .tab-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tab-row.thumb {
-    position: absolute; inset: 0; pointer-events: none; background: #6e5236;
+    position: absolute; inset: 0; pointer-events: none; background: #1f4d3a;
     clip-path: inset(3px calc(100% - (var(--pos, 0) + 1) * 100% / var(--n, 5) + 3px) 3px calc(var(--pos, 0) * 100% / var(--n, 5) + 3px) round 9px);
 }
 .tab {
-    min-height: 48px; padding: 4px 0; border: none; border-radius: 12px; background: none; color: #2b2422; cursor: pointer;
+    min-height: 48px; padding: 4px 0; border: none; border-radius: 12px; background: none; color: #1d2320; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-family: inherit; font-size: clamp(11px, 3.2vw, 14px); font-weight: 800; line-height: 1.3; white-space: nowrap; letter-spacing: -0.03em;
 }
@@ -103,20 +103,20 @@ button:focus-visible, .search:focus-visible { outline: 2px solid #6e5236; outlin
     scroll-snap-align: start; scroll-snap-stop: always;
     padding: 2px 2px calc(16px + env(safe-area-inset-bottom));
 }
-.group { font-size: 13px; font-weight: 800; color: #62574f; margin: 10px 0 6px; }
+.group { font-size: 13px; font-weight: 800; color: #56605a; margin: 10px 0 6px; }
 .group:first-child { margin-top: 2px; }
 /* ここから下は、最近打っていない人 */
-.group.rest { margin-top: 18px; padding-top: 12px; border-top: 2px solid #85766c; }
+.group.rest { margin-top: 18px; padding-top: 12px; border-top: 2px solid #717c74; }
 .names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .name {
     min-height: 52px; padding: 6px 10px; border: 2px solid transparent; border-radius: 12px; cursor: pointer;
-    background: #f8f6f5; color: #2b2422; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;
+    background: #fbfbf7; color: #1d2320; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;
 }
-.name:active { background: #efe9e6; }
-.name.selected { background: #6e5236; border-color: #caa073; color: #ffffff; }
-.name small { display: block; font-size: 12px; font-weight: 700; color: #62574f; }
+.name:active { background: #eef1ec; }
+.name.selected { background: #1f4d3a; border-color: #8fbfa6; color: #ffffff; }
+.name small { display: block; font-size: 12px; font-weight: 700; color: #56605a; }
 .name.selected small { color: #ffffff; }
-.none { padding: 24px 0; text-align: center; font-size: 15px; color: #62574f; line-height: 1.7; }
+.none { padding: 24px 0; text-align: center; font-size: 15px; color: #56605a; line-height: 1.7; }
 """
 
 NAME_SHEET_JS = """

@@ -32,14 +32,14 @@ hide_style = """
 
     /* ========== カラーパレット ========== */
     :root {
-        --bg-base:       #e9e4e2;
-        --bg-card:       #f1edec;
-        --bg-card2:      #f8f6f5;
-        --bg-input:      #f8f6f5;
-        --accent:        #6e5236;
-        --accent-bright: #8a6642;
+        --bg-base:       #eceee9;
+        --bg-card:       #f4f5f1;
+        --bg-card2:      #fbfbf7;
+        --bg-input:      #fbfbf7;
+        --accent:        #1f4d3a;
+        --accent-bright: #2f6b52;
         --accent2:       #8f4718;
-        --accent-soft:   rgba(138,102,66,0.12);
+        --accent-soft:   rgba(31,77,58,0.12);
         --accent2-soft:  rgba(168,86,31,0.12);
         --green:         #24633f;
         --green-soft:    rgba(47,122,82,0.12);
@@ -49,14 +49,14 @@ hide_style = """
         --blue-soft:     rgba(47,95,158,0.12);
         --purple:        #653d80;
         --purple-soft:   rgba(122,74,154,0.12);
-        --text-primary:  #2b2422;
-        --text-muted:    #62574f;
-        --text-dim:      #6d625c;
-        --border:        rgba(60,40,30,0.13);
-        --border-strong: rgba(60,40,30,0.22);
-        --border-accent: rgba(138,102,66,0.3);
-        --shadow:        0 4px 24px rgba(60,40,30,0.14);
-        --shadow-lg:     0 8px 32px rgba(60,40,30,0.175);
+        --text-primary:  #1d2320;
+        --text-muted:    #56605a;
+        --text-dim:      #5f6862;
+        --border:        rgba(20,40,30,0.13);
+        --border-strong: rgba(20,40,30,0.22);
+        --border-accent: rgba(31,77,58,0.3);
+        --shadow:        0 4px 24px rgba(20,40,30,0.14);
+        --shadow-lg:     0 8px 32px rgba(20,40,30,0.175);
         --radius:        12px;
         --radius-sm:     8px;
         --radius-lg:     16px;
@@ -112,10 +112,10 @@ hide_style = """
         color: #ffffff !important;
         border-color: var(--accent) !important;
         font-weight: 800 !important;
-        box-shadow: 0 2px 12px rgba(138,102,66,0.3) !important;
+        box-shadow: 0 2px 12px rgba(31,77,58,0.3) !important;
     }
     .stButton > button[kind="primary"]:hover {
-        box-shadow: 0 4px 20px rgba(138,102,66,0.5) !important;
+        box-shadow: 0 4px 20px rgba(31,77,58,0.5) !important;
         transform: translateY(-1px) !important;
     }
 
@@ -126,9 +126,9 @@ hide_style = """
     .stNumberInput > div > div > input,
     .stDateInput > div > div > input,
     .stTextArea > div > div > textarea {
-        background-color: #f8f6f5 !important;
+        background-color: #fbfbf7 !important;
         color: var(--text-primary) !important;
-        border: 1px solid rgba(60,40,30,0.22) !important;
+        border: 1px solid rgba(20,40,30,0.22) !important;
         border-radius: var(--radius-sm) !important;
         font-family: 'Noto Sans JP', sans-serif !important;
         font-weight: 600 !important;
@@ -143,8 +143,8 @@ hide_style = """
     div[data-baseweb="select"] > div,
     div[data-baseweb="select"] [data-baseweb="input"],
     div[data-baseweb="input"] > div {
-        background-color: #f8f6f5 !important;
-        border-color: rgba(60,40,30,0.22) !important;
+        background-color: #fbfbf7 !important;
+        border-color: rgba(20,40,30,0.22) !important;
     }
 
     /* --- 選択済みの値・入力文字を白に (背景同化を完全に防ぐ) --- */
@@ -185,8 +185,8 @@ hide_style = """
     .stNumberInput input::placeholder,
     .stTextArea textarea::placeholder,
     [data-baseweb="select"] input::placeholder {
-        color: #6d625c !important;
-        -webkit-text-fill-color: #6d625c !important;
+        color: #5f6862 !important;
+        -webkit-text-fill-color: #5f6862 !important;
         opacity: 1 !important;
         font-weight: 400 !important;
     }
@@ -197,8 +197,8 @@ hide_style = """
     div[data-baseweb="popover"] > div,
     div[data-baseweb="menu"],
     ul[role="listbox"] {
-        background-color: #f8f6f5 !important;
-        border: 1px solid rgba(60,40,30,0.2) !important;
+        background-color: #fbfbf7 !important;
+        border: 1px solid rgba(20,40,30,0.2) !important;
     }
     [data-baseweb="popover"] [role="option"],
     [data-baseweb="menu"] li,
@@ -214,28 +214,28 @@ hide_style = """
     [data-baseweb="popover"] [role="option"]:hover,
     [data-baseweb="menu"] li:hover,
     ul[role="listbox"] li:hover {
-        background-color: rgba(138,102,66,0.25) !important;
+        background-color: rgba(31,77,58,0.25) !important;
     }
     [data-baseweb="popover"] [role="option"]:hover *,
     [data-baseweb="menu"] li:hover *,
     ul[role="listbox"] li:hover * {
-        color: var(--accent-bright, #6e5236) !important;
-        -webkit-text-fill-color: var(--accent-bright, #6e5236) !important;
+        color: var(--accent-bright, #1f4d3a) !important;
+        -webkit-text-fill-color: var(--accent-bright, #1f4d3a) !important;
     }
     /* 選択中の候補 */
     [data-baseweb="menu"] li[aria-selected="true"],
     ul[role="listbox"] li[aria-selected="true"] {
-        background-color: rgba(138,102,66,0.3) !important;
+        background-color: rgba(31,77,58,0.3) !important;
     }
     [data-baseweb="menu"] li[aria-selected="true"] *,
     ul[role="listbox"] li[aria-selected="true"] * {
-        color: #6e5236 !important;
-        -webkit-text-fill-color: #6e5236 !important;
+        color: #1f4d3a !important;
+        -webkit-text-fill-color: #1f4d3a !important;
     }
 
     /* --- multiselect のタグ(選択済みチップ) --- */
     [data-baseweb="tag"] {
-        background-color: rgba(138,102,66,0.2) !important;
+        background-color: rgba(31,77,58,0.2) !important;
     }
     [data-baseweb="tag"] span,
     [data-baseweb="tag"] div {
@@ -258,7 +258,7 @@ hide_style = """
     .stRadio > label,
     .stCheckbox > label,
     [data-testid="stWidgetLabel"] {
-        color: #5a504a !important;
+        color: #525c56 !important;
         font-size: 0.85rem !important;
         font-weight: 600 !important;
         letter-spacing: 0.03em !important;
@@ -310,8 +310,8 @@ hide_style = """
     }
     /* チェック済みオプション */
     label[data-baseweb="radio"]:has(input:checked) {
-        background: #8a6642 !important;
-        border: 2px solid #caa073 !important;
+        background: #2f6b52 !important;
+        border: 2px solid #8fbfa6 !important;
         font-weight: 800 !important;
         box-shadow: none !important;
     }
@@ -371,13 +371,13 @@ hide_style = """
     .stTabs [data-baseweb="tab"],
     .stTabs [role="tab"],
     .stTabs button[role="tab"] {
-        background: #f8f6f5 !important;
+        background: #fbfbf7 !important;
         border-radius: var(--radius-sm) !important;
         font-family: 'Noto Sans JP', sans-serif !important;
         font-size: 0.9rem !important;
         font-weight: 700 !important;
         padding: 0.55rem 1.1rem !important;
-        border: 1.5px solid rgba(60,40,30,0.25) !important;
+        border: 1.5px solid rgba(20,40,30,0.25) !important;
         transition: all 0.15s ease !important;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
@@ -414,7 +414,7 @@ hide_style = """
     /* ========== ホバー時 ========== */
     .stTabs [data-baseweb="tab"]:hover,
     .stTabs [role="tab"]:hover {
-        background: rgba(138,102,66,0.2) !important;
+        background: rgba(31,77,58,0.2) !important;
         border-color: var(--accent) !important;
     }
     .stTabs [data-baseweb="tab"]:hover *,
@@ -428,7 +428,7 @@ hide_style = """
         background: var(--accent) !important;
         border-color: var(--accent) !important;
         font-weight: 900 !important;
-        box-shadow: 0 3px 12px rgba(138,102,66,0.5) !important;
+        box-shadow: 0 3px 12px rgba(31,77,58,0.5) !important;
         color: #ffffff !important;
     }
     .stTabs [data-baseweb="tab"][aria-selected="true"] *,
@@ -505,12 +505,12 @@ hide_style = """
         border-bottom: 1px solid var(--border) !important;
         padding: 0.55rem 0.8rem !important;
         font-size: 0.88rem !important;
-        color: #2b2422 !important;
+        color: #1d2320 !important;
     }
     /* データフレーム内部(canvas/glide-grid)のテキストも明るく */
     [data-testid="stDataFrame"] [role="gridcell"],
     [data-testid="stDataFrame"] [role="columnheader"] {
-        color: #2b2422 !important;
+        color: #1d2320 !important;
     }
     [data-testid="stDataFrame"] tr:hover td {
         background: var(--accent-soft) !important;
@@ -565,7 +565,7 @@ hide_style = """
     /* ========== キャプション ========== */
     .stCaption, [data-testid="stCaptionContainer"],
     [data-testid="stCaptionContainer"] p {
-        color: #62574f !important;
+        color: #56605a !important;
         font-size: 0.82rem !important;
     }
 
@@ -597,7 +597,7 @@ hide_style = """
         letter-spacing: 0.05em;
     }
     .score-sheet .set-header {
-        background: linear-gradient(90deg, rgba(138,102,66,0.15) 0%, transparent 100%);
+        background: linear-gradient(90deg, rgba(31,77,58,0.15) 0%, transparent 100%);
         text-align: left;
         padding-left: 14px;
         font-weight: 700;
@@ -613,7 +613,7 @@ hide_style = """
         width: 22px;
         text-align: center;
     }
-    .cell-top { background: rgba(138,102,66,0.07) !important; }
+    .cell-top { background: rgba(31,77,58,0.07) !important; }
     .rank-special {
         background: var(--accent);
         color: #ffffff;
@@ -627,7 +627,7 @@ hide_style = """
         justify-content: center;
     }
     .score-sheet .summary-row td {
-        background: rgba(138,102,66,0.08);
+        background: rgba(31,77,58,0.08);
         font-weight: 700;
         border-top: 2px solid var(--border-accent);
         color: var(--accent);
@@ -663,7 +663,7 @@ hide_style = """
     .skel { padding: 0.4rem 0 1rem; animation: pine-fade 0.2s ease-out 0.3s both; }
     .skel-bar {
         height: 14px; margin: 0 0 12px; border-radius: 8px;
-        background: linear-gradient(90deg, #d4c9c3 0%, #e8e1dd 50%, #d4c9c3 100%);
+        background: linear-gradient(90deg, #cdd4ce 0%, #e2e6e1 50%, #cdd4ce 100%);
         background-size: 200% 100%; animation: pine-shimmer 1.2s ease-in-out infinite;
     }
     .skel-bar.title { height: 30px; width: 55%; margin-bottom: 18px; }
@@ -746,13 +746,13 @@ hide_style = """
     .profit-rank { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.6rem; }
     .profit-rank table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; margin: 0; }
     .profit-rank th, .profit-rank td {
-        padding: 10px 12px; border: none; border-bottom: 1px solid #e2dbd6; background: #f8f6f5; color: #2b2422;
+        padding: 10px 12px; border: none; border-bottom: 1px solid #d9dfda; background: #fbfbf7; color: #1d2320;
         font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
     }
-    .profit-rank thead th { background: #e2dbd6; font-size: 12px; font-weight: 700; }
+    .profit-rank thead th { background: #d9dfda; font-size: 12px; font-weight: 700; }
     .profit-rank tbody tr:last-child > * { border-bottom: none; }
     .profit-rank th:nth-child(2) {
-        position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 800; border-right: 1px solid #cfc5bf;
+        position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 800; border-right: 1px solid #c3cbc4;
     }
     .profit-rank tr > :first-child { text-align: center; }
     /* 金色の文字。明るい金色は読めないので、濃い金色 + 薄い金色の背景にする (コントラスト比 約5.0) */
@@ -840,11 +840,11 @@ hide_style = """
         padding: 1.6rem 1.5rem 1.4rem;
         margin-bottom: 1rem;
         background: linear-gradient(135deg,
-            rgba(138,102,66,0.12) 0%,
+            rgba(31,77,58,0.12) 0%,
             rgba(47,95,158,0.10) 50%,
             rgba(110,66,144,0.10) 100%);
-        border: 1px solid rgba(138,102,66,0.25);
-        box-shadow: 0 10px 40px rgba(60,40,30,0.105), inset 0 1px 0 rgba(60,40,30,0.05);
+        border: 1px solid rgba(31,77,58,0.25);
+        box-shadow: 0 10px 40px rgba(20,40,30,0.105), inset 0 1px 0 rgba(20,40,30,0.05);
     }
     .hero-bg-decoration {
         position: absolute;
@@ -894,9 +894,9 @@ hide_style = """
         object-fit: cover;
         background: #fff;
         padding: 4px;
-        box-shadow: 0 0 0 3px rgba(138,102,66,0.5),
-                    0 4px 24px rgba(138,102,66,0.35),
-                    0 2px 12px rgba(60,40,30,0.14);
+        box-shadow: 0 0 0 3px rgba(31,77,58,0.5),
+                    0 4px 24px rgba(31,77,58,0.35),
+                    0 2px 12px rgba(20,40,30,0.14);
         animation: logoFloat 4s ease-in-out infinite;
     }
     @keyframes logoFloat {
@@ -906,8 +906,8 @@ hide_style = """
     .hero-badge {
         display: inline-block;
         padding: 0.3rem 0.9rem;
-        background: rgba(138,102,66,0.15);
-        border: 1px solid rgba(138,102,66,0.35);
+        background: rgba(31,77,58,0.15);
+        border: 1px solid rgba(31,77,58,0.35);
         border-radius: 999px;
         font-size: 0.7rem;
         font-weight: 800;
@@ -919,14 +919,14 @@ hide_style = """
         font-family: 'Zen Kaku Gothic New', sans-serif;
         font-size: 2.4rem;
         font-weight: 900;
-        background: linear-gradient(135deg, var(--accent) 0%, #6e5236 50%, var(--accent2) 100%);
+        background: linear-gradient(135deg, var(--accent) 0%, #1f4d3a 50%, var(--accent2) 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
         letter-spacing: 0.06em;
         line-height: 1.15;
         margin-bottom: 0;
-        text-shadow: 0 2px 20px rgba(138,102,66,0.3);
+        text-shadow: 0 2px 20px rgba(31,77,58,0.3);
     }
 
     /* ========== メニューボタン (カラー別グラデーション) ========== */
@@ -936,8 +936,8 @@ hide_style = """
         position: relative !important;
         min-height: 62px !important;
         padding: 1rem 1.2rem 1rem 1.5rem !important;
-        background: linear-gradient(135deg, rgba(248,246,245,0.95) 0%, rgba(241,237,236,0.85) 100%) !important;
-        border: 1px solid rgba(60,40,30,0.08) !important;
+        background: linear-gradient(135deg, rgba(251,251,247,0.95) 0%, rgba(244,245,241,0.85) 100%) !important;
+        border: 1px solid rgba(20,40,30,0.08) !important;
         border-radius: 14px !important;
         color: var(--text-primary) !important;
         font-family: 'Zen Kaku Gothic New', sans-serif !important;
@@ -948,7 +948,7 @@ hide_style = """
         line-height: 1.3 !important;
         overflow: hidden !important;
         transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-        box-shadow: 0 2px 8px rgba(60,40,30,0.07), inset 0 1px 0 rgba(60,40,30,0.04) !important;
+        box-shadow: 0 2px 8px rgba(20,40,30,0.07), inset 0 1px 0 rgba(20,40,30,0.04) !important;
     }
     /* 左サイドの色付きアクセントバー */
     [class*="st-key-menu-"] .stButton > button::before {
@@ -976,9 +976,9 @@ hide_style = """
     }
     [class*="st-key-menu-"] .stButton > button:hover {
         transform: translateY(-3px) !important;
-        border-color: rgba(60,40,30,0.15) !important;
-        box-shadow: 0 10px 30px rgba(60,40,30,0.14),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+        border-color: rgba(20,40,30,0.15) !important;
+        box-shadow: 0 10px 30px rgba(20,40,30,0.14),
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
     [class*="st-key-menu-"] .stButton > button:hover::before {
         width: 7px;
@@ -1006,7 +1006,7 @@ hide_style = """
     [class*="st-key-menu-blue-"] .stButton > button:hover {
         border-color: rgba(47,95,158,0.4) !important;
         box-shadow: 0 10px 30px rgba(47,95,158,0.25),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* 緑系: データ参照 */
@@ -1019,20 +1019,20 @@ hide_style = """
     [class*="st-key-menu-green-"] .stButton > button:hover {
         border-color: rgba(47,122,82,0.4) !important;
         box-shadow: 0 10px 30px rgba(47,122,82,0.25),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* 金系: ランキング */
     [class*="st-key-menu-gold-"] .stButton > button::before {
-        background: linear-gradient(180deg, #6e5236 0%, #5f462e 100%);
+        background: linear-gradient(180deg, #1f4d3a 0%, #173b2c 100%);
     }
     [class*="st-key-menu-gold-"] .stButton > button::after {
-        background: radial-gradient(circle, #6e5236 0%, transparent 70%);
+        background: radial-gradient(circle, #1f4d3a 0%, transparent 70%);
     }
     [class*="st-key-menu-gold-"] .stButton > button:hover {
-        border-color: rgba(138,102,66,0.5) !important;
-        box-shadow: 0 10px 30px rgba(138,102,66,0.3),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+        border-color: rgba(31,77,58,0.5) !important;
+        box-shadow: 0 10px 30px rgba(31,77,58,0.3),
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* 橙系: 月間成績 */
@@ -1045,7 +1045,7 @@ hide_style = """
     [class*="st-key-menu-orange-"] .stButton > button:hover {
         border-color: rgba(168,86,31,0.4) !important;
         box-shadow: 0 10px 30px rgba(168,86,31,0.25),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* 紫系: 2人対戦 */
@@ -1058,7 +1058,7 @@ hide_style = """
     [class*="st-key-menu-purple-"] .stButton > button:hover {
         border-color: rgba(110,66,144,0.4) !important;
         box-shadow: 0 10px 30px rgba(110,66,144,0.25),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* ピンク系: 3人対戦 */
@@ -1071,13 +1071,13 @@ hide_style = """
     [class*="st-key-menu-pink-"] .stButton > button:hover {
         border-color: rgba(163,54,95,0.4) !important;
         box-shadow: 0 10px 30px rgba(163,54,95,0.25),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* ========== ランキングPT 情報パネル ========== */
     .rankpt-info-panel {
-        background: linear-gradient(135deg, rgba(248,246,245,0.9) 0%, rgba(241,237,236,0.7) 100%);
-        border: 1px solid rgba(138,102,66,0.2);
+        background: linear-gradient(135deg, rgba(251,251,247,0.9) 0%, rgba(244,245,241,0.7) 100%);
+        border: 1px solid rgba(31,77,58,0.2);
         border-radius: 14px;
         padding: 1rem 1.2rem;
         margin-bottom: 0.8rem;
@@ -1097,8 +1097,8 @@ hide_style = """
     .rankpt-item {
         display: inline-flex;
         align-items: center;
-        background: rgba(60,40,30,0.05);
-        border: 1px solid rgba(60,40,30,0.1);
+        background: rgba(20,40,30,0.05);
+        border: 1px solid rgba(20,40,30,0.1);
         border-radius: 8px;
         padding: 0.32rem 0.6rem;
         font-size: 0.76rem;
@@ -1110,7 +1110,7 @@ hide_style = """
         height: 1px;
         background: linear-gradient(90deg,
             transparent 0%,
-            rgba(138,102,66,0.25) 50%,
+            rgba(31,77,58,0.25) 50%,
             transparent 100%);
         margin: 0.9rem 0;
     }
@@ -1123,8 +1123,8 @@ hide_style = """
         display: inline-flex;
         align-items: center;
         gap: 0.3rem;
-        background: rgba(60,40,30,0.087);
-        border: 1px solid rgba(60,40,30,0.08);
+        background: rgba(20,40,30,0.087);
+        border: 1px solid rgba(20,40,30,0.08);
         border-radius: 999px;
         padding: 0.3rem 0.7rem;
         font-size: 0.75rem;
@@ -1137,15 +1137,15 @@ hide_style = """
         font-family: 'Zen Kaku Gothic New', sans-serif;
     }
     .rankpt-pt.pt-gold {
-        border-color: rgba(138,102,66,0.4);
-        background: rgba(138,102,66,0.08);
+        border-color: rgba(31,77,58,0.4);
+        background: rgba(31,77,58,0.08);
     }
     .rankpt-pt.pt-gold strong { color: var(--accent); }
     .rankpt-pt.pt-silver {
         border-color: rgba(110,110,120,0.3);
         background: rgba(110,110,120,0.06);
     }
-    .rankpt-pt.pt-silver strong { color: #5a504a; }
+    .rankpt-pt.pt-silver strong { color: #525c56; }
     .rankpt-pt.pt-bronze {
         border-color: rgba(168,86,31,0.3);
         background: rgba(168,86,31,0.06);
@@ -1165,8 +1165,8 @@ hide_style = """
         gap: 0.6rem;
         padding: 0.5rem 0.75rem;
         border-radius: 10px;
-        border: 1px solid rgba(60,40,30,0.06);
-        background: rgba(60,40,30,0.02);
+        border: 1px solid rgba(20,40,30,0.06);
+        background: rgba(20,40,30,0.02);
         position: relative;
         overflow: hidden;
         transition: transform 0.15s;
@@ -1219,8 +1219,8 @@ hide_style = """
     }
     /* === Tier別カラー === */
     .rankpt-bd-row.tier-gold {
-        background: linear-gradient(90deg, rgba(138,102,66,0.14) 0%, rgba(138,102,66,0.03) 100%);
-        border-color: rgba(138,102,66,0.3);
+        background: linear-gradient(90deg, rgba(31,77,58,0.14) 0%, rgba(31,77,58,0.03) 100%);
+        border-color: rgba(31,77,58,0.3);
     }
     .rankpt-bd-row.tier-gold::before { background: var(--accent); }
     .rankpt-bd-row.tier-gold .rankpt-bd-rankbadge {
@@ -1232,11 +1232,11 @@ hide_style = """
         background: linear-gradient(90deg, rgba(110,110,120,0.1) 0%, rgba(110,110,120,0.02) 100%);
         border-color: rgba(110,110,120,0.22);
     }
-    .rankpt-bd-row.tier-silver::before { background: #5a504a; }
+    .rankpt-bd-row.tier-silver::before { background: #525c56; }
     .rankpt-bd-row.tier-silver .rankpt-bd-rankbadge {
-        color: #ffffff; background: #5a504a;
+        color: #ffffff; background: #525c56;
     }
-    .rankpt-bd-row.tier-silver .rankpt-bd-pt { color: #5a504a; }
+    .rankpt-bd-row.tier-silver .rankpt-bd-pt { color: #525c56; }
 
     .rankpt-bd-row.tier-bronze {
         background: linear-gradient(90deg, rgba(168,86,31,0.12) 0%, rgba(168,86,31,0.02) 100%);
@@ -1248,9 +1248,9 @@ hide_style = """
     }
     .rankpt-bd-row.tier-bronze .rankpt-bd-pt { color: #8f4718; }
 
-    .rankpt-bd-row.tier-plain::before { background: rgba(60,40,30,0.15); }
+    .rankpt-bd-row.tier-plain::before { background: rgba(20,40,30,0.15); }
     .rankpt-bd-row.tier-plain .rankpt-bd-rankbadge {
-        color: var(--text-muted); background: rgba(60,40,30,0.06);
+        color: var(--text-muted); background: rgba(20,40,30,0.06);
     }
     .rankpt-bd-row.tier-plain .rankpt-bd-pt { color: var(--text-muted); }
 
@@ -1261,8 +1261,8 @@ hide_style = """
         align-items: center;
         margin-top: 0.5rem;
         padding: 0.6rem 0.85rem;
-        background: linear-gradient(135deg, rgba(138,102,66,0.14) 0%, rgba(138,102,66,0.05) 100%);
-        border: 1px solid rgba(138,102,66,0.3);
+        background: linear-gradient(135deg, rgba(31,77,58,0.14) 0%, rgba(31,77,58,0.05) 100%);
+        border: 1px solid rgba(31,77,58,0.3);
         border-radius: 10px;
     }
     .rankpt-bd-total-label {
@@ -1290,19 +1290,19 @@ hide_style = """
         margin-bottom: 0.5rem !important;
     }
     div[data-testid="stExpander"] details {
-        background: linear-gradient(135deg, rgba(248,246,245,0.95) 0%, rgba(241,237,236,0.8) 100%) !important;
-        border: 1px solid rgba(60,40,30,0.09) !important;
+        background: linear-gradient(135deg, rgba(251,251,247,0.95) 0%, rgba(244,245,241,0.8) 100%) !important;
+        border: 1px solid rgba(20,40,30,0.09) !important;
         border-radius: 12px !important;
         overflow: hidden !important;
         transition: all 0.2s !important;
     }
     div[data-testid="stExpander"] details:hover {
-        border-color: rgba(138,102,66,0.35) !important;
-        box-shadow: 0 4px 16px rgba(60,40,30,0.105) !important;
+        border-color: rgba(31,77,58,0.35) !important;
+        box-shadow: 0 4px 16px rgba(20,40,30,0.105) !important;
     }
     div[data-testid="stExpander"] details[open] {
-        border-color: rgba(138,102,66,0.3) !important;
-        box-shadow: 0 6px 24px rgba(60,40,30,0.122) !important;
+        border-color: rgba(31,77,58,0.3) !important;
+        box-shadow: 0 6px 24px rgba(20,40,30,0.122) !important;
     }
     div[data-testid="stExpander"] summary {
         padding: 0.75rem 1rem !important;
@@ -1313,12 +1313,12 @@ hide_style = """
         transition: background 0.2s !important;
     }
     div[data-testid="stExpander"] summary:hover {
-        background: rgba(138,102,66,0.06) !important;
+        background: rgba(31,77,58,0.06) !important;
         color: var(--accent) !important;
     }
     div[data-testid="stExpander"] details[open] summary {
-        border-bottom: 1px solid rgba(60,40,30,0.08) !important;
-        background: rgba(138,102,66,0.04) !important;
+        border-bottom: 1px solid rgba(20,40,30,0.08) !important;
+        background: rgba(31,77,58,0.04) !important;
     }
 
     /* ティール系: 過去の着順表 */
@@ -1331,7 +1331,7 @@ hide_style = """
     [class*="st-key-menu-teal-"] .stButton > button:hover {
         border-color: rgba(31,127,120,0.4) !important;
         box-shadow: 0 10px 30px rgba(31,127,120,0.25),
-                    inset 0 1px 0 rgba(60,40,30,0.08) !important;
+                    inset 0 1px 0 rgba(20,40,30,0.08) !important;
     }
 
     /* ========== ホームフッター ========== */
@@ -1344,7 +1344,7 @@ hide_style = """
         height: 1px;
         background: linear-gradient(90deg,
             transparent 0%,
-            rgba(138,102,66,0.3) 50%,
+            rgba(31,77,58,0.3) 50%,
             transparent 100%);
         margin-bottom: 0.8rem;
     }
@@ -1386,7 +1386,7 @@ hide_style = """
         font-weight: 900;
         font-size: 1.1rem;
         border-radius: 50%;
-        box-shadow: 0 2px 6px rgba(60,40,30,0.105);
+        box-shadow: 0 2px 6px rgba(20,40,30,0.105);
         flex-shrink: 0;
     }
     .seat-badge.a { background: var(--blue); color: white; }
@@ -1401,7 +1401,7 @@ hide_style = """
 
     /* ========== 改善: 入力ステータスバー ========== */
     .input-status-bar {
-        background: linear-gradient(135deg, var(--bg-card) 0%, rgba(138,102,66,0.05) 100%);
+        background: linear-gradient(135deg, var(--bg-card) 0%, rgba(31,77,58,0.05) 100%);
         border: 1px solid var(--border-accent);
         border-radius: var(--radius);
         padding: 0.85rem 1.2rem;
@@ -1493,7 +1493,7 @@ hide_style = """
         color: var(--text-muted);
         font-weight: 600;
         letter-spacing: 0.05em;
-        background: rgba(60,40,30,0.04);
+        background: rgba(20,40,30,0.04);
         padding: 1px 6px;
         border-radius: 3px;
     }
@@ -1581,7 +1581,7 @@ hide_style = """
         padding: 0.3rem;
         overflow-x: auto;
         margin: 0 0 0.9rem;
-        box-shadow: 0 3px 12px rgba(60,40,30,0.105);
+        box-shadow: 0 3px 12px rgba(20,40,30,0.105);
     }
     .paper-table {
         border-collapse: collapse;
@@ -1709,8 +1709,8 @@ hide_style = """
     html body div[data-baseweb="select"] [aria-disabled="true"],
     html body input:disabled,
     html body textarea:disabled {
-        color: #5a504a !important;
-        -webkit-text-fill-color: #5a504a !important;
+        color: #525c56 !important;
+        -webkit-text-fill-color: #525c56 !important;
         opacity: 1 !important;
     }
 
@@ -1758,8 +1758,8 @@ hide_style = """
         }
         [class*="st-key-menu-"] .stButton > button:hover {
             transform: none !important;
-            background: linear-gradient(135deg, rgba(248,246,245,0.95) 0%, rgba(241,237,236,0.85) 100%) !important;
-            box-shadow: 0 2px 8px rgba(60,40,30,0.07), inset 0 1px 0 rgba(60,40,30,0.04) !important;
+            background: linear-gradient(135deg, rgba(251,251,247,0.95) 0%, rgba(244,245,241,0.85) 100%) !important;
+            box-shadow: 0 2px 8px rgba(20,40,30,0.07), inset 0 1px 0 rgba(20,40,30,0.04) !important;
         }
         div[data-testid="stExpander"] summary:hover {
             background: transparent !important;
@@ -1840,8 +1840,8 @@ hide_style = """
     }
 
     /* ========== デザイン統一 (2026-11-20): 入力アプリと同じ「平らなキー」 ==========
-       温かいベージュの背景・フラットな白いキー・こげ茶のアクセント。
-       config.toml もライト (ベージュ) にしたが、念のため部品の色はここで固定する。 */
+       明るい灰緑の背景・牌の白のキー・卓の緑のアクセント (2026-12-03〜)。
+       config.toml もライトにしたが、念のため部品の色はここで固定する。 */
     html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         background: var(--bg-base) !important;
     }
@@ -1852,23 +1852,23 @@ hide_style = """
         color: var(--text-primary) !important;
         border: 1px solid transparent !important;
         border-radius: 12px !important;
-        box-shadow: 0 1px 0 rgba(60,40,30,0.06) !important;
+        box-shadow: 0 1px 0 rgba(20,40,30,0.06) !important;
         transition: background 0.1s !important;
         transform: none !important;
     }
     .stButton button * { color: inherit !important; }
     .stButton button:hover { background: #ffffff !important; border-color: var(--border-strong) !important; color: var(--text-primary) !important; }
     .stButton button[kind="primary"] {
-        background: #6e5236 !important; color: #ffffff !important; border-color: #6e5236 !important;
+        background: #1f4d3a !important; color: #ffffff !important; border-color: #1f4d3a !important;
         box-shadow: none !important;
     }
-    .stButton button[kind="primary"]:hover { background: #5f462e !important; color: #ffffff !important; }
+    .stButton button[kind="primary"]:hover { background: #173b2c !important; color: #ffffff !important; }
     .stButton button:disabled {
-        background: #d9d0ca !important; color: #4f4540 !important; border: 1px dashed #a89b93 !important;
+        background: #d3d9d3 !important; color: #47514b !important; border: 1px dashed #9aa59d !important;
     }
     @media (hover: none) {
         .stButton button:hover { background: var(--bg-card2) !important; border-color: transparent !important; }
-        .stButton button[kind="primary"]:hover { background: #6e5236 !important; }
+        .stButton button[kind="primary"]:hover { background: #1f4d3a !important; }
     }
     /* タブ: 平らなピル */
     .stTabs [data-baseweb="tab-list"] { gap: 6px !important; border-bottom: none !important; }
@@ -1878,7 +1878,7 @@ hide_style = """
         border-radius: 999px !important; box-shadow: none !important; transition: none !important;
     }
     .stTabs [role="tab"], .stTabs [role="tab"] * { color: var(--text-primary) !important; }
-    .stTabs [role="tab"][aria-selected="true"] { background: #6e5236 !important; border-color: #6e5236 !important; }
+    .stTabs [role="tab"][aria-selected="true"] { background: #1f4d3a !important; border-color: #1f4d3a !important; }
     .stTabs [role="tab"][aria-selected="true"], .stTabs [role="tab"][aria-selected="true"] * { color: #ffffff !important; }
     /* 入力欄・セレクト */
     div[data-baseweb="select"] > div, div[data-baseweb="input"], div[data-baseweb="base-input"],
@@ -1894,17 +1894,17 @@ hide_style = """
         color: var(--text-primary) !important; -webkit-text-fill-color: var(--text-primary) !important;
     }
     html body input::placeholder, html body textarea::placeholder {
-        color: #6d625c !important; -webkit-text-fill-color: #6d625c !important; opacity: 1 !important;
+        color: #5f6862 !important; -webkit-text-fill-color: #5f6862 !important; opacity: 1 !important;
     }
     html body input:disabled, html body textarea:disabled, html body div[data-baseweb="select"] [aria-disabled="true"] {
-        color: #5a504a !important; -webkit-text-fill-color: #5a504a !important;
+        color: #525c56 !important; -webkit-text-fill-color: #525c56 !important;
     }
     button[data-testid^="stNumberInputStep"] { background: var(--bg-card) !important; color: var(--text-primary) !important; }
     button[data-testid^="stNumberInputStep"] svg { color: inherit !important; fill: currentColor !important; }
     /* プルダウンの候補一覧・カレンダー */
     html body div[data-baseweb="popover"], html body div[data-baseweb="popover"] > div,
     html body div[data-baseweb="menu"], html body ul[role="listbox"] {
-        background-color: #fbf9f8 !important; border-color: var(--border-strong) !important;
+        background-color: #fdfdfa !important; border-color: var(--border-strong) !important;
     }
     html body div[data-baseweb="popover"] li, html body div[data-baseweb="popover"] li *,
     html body div[data-baseweb="popover"] [role="option"], html body div[data-baseweb="popover"] [role="option"] *,
@@ -1913,9 +1913,9 @@ hide_style = """
     }
     html body ul[role="listbox"] li:hover, html body ul[role="listbox"] li[aria-selected="true"],
     html body [data-baseweb="menu"] li:hover, html body [data-baseweb="menu"] li[aria-selected="true"] {
-        background-color: #efe4d8 !important;
+        background-color: #dfeae2 !important;
     }
-    [data-baseweb="calendar"], [data-baseweb="calendar"] > div { background: #fbf9f8 !important; }
+    [data-baseweb="calendar"], [data-baseweb="calendar"] > div { background: #fdfdfa !important; }
     [data-baseweb="calendar"] * { color: var(--text-primary) !important; }
     /* ラベル・補足文字 */
     [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] * { color: var(--text-muted) !important; opacity: 1 !important; }
@@ -1937,14 +1937,14 @@ hide_style = """
     [data-testid="stMetric"] { background: var(--bg-card2); border-radius: 12px; }
     [data-testid="stMetricValue"], [data-testid="stMetricValue"] * { color: var(--text-primary) !important; }
     [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { color: var(--text-muted) !important; }
-    /* 備考の選択 (st.pills): 平らなキー。選んだものはこげ茶 */
+    /* 備考の選択 (st.pills): 平らなキー。選んだものは卓の緑 */
     button[data-testid="stBaseButton-pills"] {
         background: var(--bg-card2) !important; color: var(--text-primary) !important;
         border: 1px solid var(--border-strong) !important; border-radius: 999px !important;
     }
     button[data-testid="stBaseButton-pills"] * { color: var(--text-primary) !important; }
     button[data-testid="stBaseButton-pillsActive"] {
-        background: #8a6642 !important; border: 2px solid #caa073 !important; color: #ffffff !important;
+        background: #2f6b52 !important; border: 2px solid #8fbfa6 !important; color: #ffffff !important;
         border-radius: 999px !important; font-weight: 800 !important;
     }
     button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
@@ -1954,16 +1954,80 @@ hide_style = """
         background: #9a2f2f; border-radius: 3px; padding: 0 2px; margin: 1px auto 0; width: fit-content;
     }
     /* 上部ナビの「いまのページ」 */
-    .nav-current { background: #6e5236 !important; border-color: #6e5236 !important; color: #ffffff !important; }
+    .nav-current { background: #1f4d3a !important; border-color: #1f4d3a !important; color: #ffffff !important; }
     .nav-current * { color: #ffffff !important; }
-    .hero-badge { color: #5f462e !important; background: rgba(110,82,54,0.10) !important; }
+
+    /* ========== ホーム (2026-12-03〜): 卓の緑の帯 + 用途ごとのグループ ========== */
+    .home-band {
+        display: flex; align-items: center; gap: 14px; background: #1f4d3a; color: #ffffff;
+        border-radius: 14px; padding: 16px 18px; margin: 0 0 0.4rem;
+    }
+    .home-band-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #fff;
+                      border: 2px solid #ffffff; flex: none; }
+    .home-band b { display: block; font-family: 'Zen Kaku Gothic New', sans-serif; font-size: 1.35rem;
+                   font-weight: 900; line-height: 1.25; color: #ffffff; }
+    .home-band small { display: block; font-size: 0.8rem; color: #d3e3da; margin-top: 2px; }
+    .home-group { font-size: 0.86rem; font-weight: 700; color: var(--text-muted); margin: 0.8rem 0 0; line-height: 1.4; }
+    /* 個人成績: 牌のように下に緑の背が見える、大きなキー */
+    .st-key-hm_main .stButton > button {
+        min-height: 76px !important; justify-content: flex-start !important; text-align: left !important;
+        background: #fbfbf7 !important; border: 1px solid #c3cbc4 !important; border-radius: 12px !important;
+        box-shadow: 0 5px 0 #2f6b52 !important; padding: 0.7rem 1rem 0.7rem 6.4rem !important;
+        position: relative !important; transform: none !important; margin-bottom: 5px;
+    }
+    .st-key-hm_main .stButton > button:active { box-shadow: 0 1px 0 #2f6b52 !important; transform: translateY(4px) !important; }
+    .st-key-hm_main .stButton > button::before {   /* 1・3・2 の牌 */
+        content: ""; position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+        width: 78px; height: 40px;
+        background:
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 78 40'%3E%3Cg font-family='sans-serif' font-weight='900' font-size='17' text-anchor='middle'%3E%3Crect x='0.5' y='0.5' width='23' height='33' rx='4' fill='%23fbfbf7' stroke='%23c3cbc4'/%3E%3Crect x='0.5' y='33' width='23' height='5' rx='2' fill='%232f6b52'/%3E%3Ctext x='12' y='23' fill='%23b3261e'%3E1%3C/text%3E%3Crect x='27.5' y='0.5' width='23' height='33' rx='4' fill='%23fbfbf7' stroke='%23c3cbc4'/%3E%3Crect x='27.5' y='33' width='23' height='5' rx='2' fill='%232f6b52'/%3E%3Ctext x='39' y='23' fill='%231d2320'%3E3%3C/text%3E%3Crect x='54.5' y='0.5' width='23' height='33' rx='4' fill='%23fbfbf7' stroke='%23c3cbc4'/%3E%3Crect x='54.5' y='33' width='23' height='5' rx='2' fill='%232f6b52'/%3E%3Ctext x='66' y='23' fill='%2323507a'%3E2%3C/text%3E%3C/g%3E%3C/svg%3E") no-repeat center / contain;
+    }
+    .st-key-hm_main .stButton > button p { font-size: 1.1rem !important; font-weight: 900 !important; text-align: left !important; }
+    .st-key-hm_main .stButton > button p::after {
+        content: "名前を選ぶと、着順・収支・レートが見られます"; display: block;
+        font-size: 0.76rem; font-weight: 400; color: var(--text-muted); margin-top: 2px; line-height: 1.4;
+    }
+    /* ほかのページ: 1枚の白い一覧 (行の間は線) */
+    [class*="st-key-hm_list_"] {
+        gap: 0 !important; background: #fbfbf7; border: 1px solid #cfd5cf; border-radius: 12px; overflow: hidden;
+    }
+    [class*="st-key-hm_list_"] .stButton > button {
+        min-height: 50px !important; justify-content: space-between !important; text-align: left !important;
+        background: transparent !important; border: none !important; border-radius: 0 !important;
+        border-bottom: 1px solid #dde2dd !important; box-shadow: none !important; transform: none !important;
+        padding: 0 1rem !important;
+    }
+    [class*="st-key-hm_list_"] [data-testid="stElementContainer"]:last-child .stButton > button { border-bottom: none !important; }
+    [class*="st-key-hm_list_"] .stButton > button:hover, [class*="st-key-hm_list_"] .stButton > button:active {
+        background: #eef1ec !important; color: var(--text-primary) !important;
+    }
+    [class*="st-key-hm_list_"] .stButton > button > div { width: 100%; justify-content: flex-start !important; }
+    [class*="st-key-hm_list_"] .stButton > button > div > span,
+    [class*="st-key-hm_list_"] .stButton > button [data-testid="stMarkdownContainer"] { flex: 1 1 auto; width: 100%; }
+    .st-key-hm_main .stButton > button > div { justify-content: flex-start !important; }
+    [class*="st-key-hm_list_"] .stButton > button p {
+        font-size: 0.98rem !important; font-weight: 700 !important; color: var(--text-primary) !important;
+        display: flex; justify-content: space-between; width: 100%;
+    }
+    [class*="st-key-hm_list_"] .stButton > button p::after { content: "›"; color: #7d8780; font-size: 1.2rem; line-height: 1; }
+
+    /* ========== 着順の牌 (rank_tile) ========== */
+    .rk {
+        display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 2.1em;
+        border-radius: 4px; background: #fbfbf7; border: 1px solid #c3cbc4; box-shadow: 0 3px 0 #2f6b52;
+        font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; margin-bottom: 3px; vertical-align: middle;
+    }
+    .rk.sm { font-size: 0.76rem; box-shadow: 0 2px 0 #2f6b52; margin-bottom: 2px; }
+    .rk1 { color: #b3261e !important; } .rk2 { color: #23507a !important; } .rk3 { color: #1d2320 !important; }
+    .rk-caption { font-size: 0.8rem; color: var(--text-muted); margin: 0.4rem 0 0.25rem; }
+    .rk-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0.7rem; font-size: 1rem; }
     /* フォームの送信ボタン (st.form_submit_button) も同じ平らなキーに */
     [data-testid="stFormSubmitButton"] button, button[data-testid^="stBaseButton-secondaryFormSubmit"] {
         background: var(--bg-card2) !important; color: var(--text-primary) !important;
         border: 1px solid var(--border-strong) !important; border-radius: 12px !important;
     }
     [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"], button[data-testid^="stBaseButton-primary"] {
-        background: #6e5236 !important; color: #ffffff !important; border-color: #6e5236 !important;
+        background: #1f4d3a !important; color: #ffffff !important; border-color: #1f4d3a !important;
     }
     [data-testid="stFormSubmitButton"] button *, button[data-testid^="stBaseButton-primary"] * { color: inherit !important; }
     /* st.metric の増減 (Streamlit 既定の緑・赤は明るい背景で薄いので濃く) */
@@ -2973,22 +3037,22 @@ RATING_CORRECTION_CAP = 5.0
 # 「その閾値以上の累積ptがあればその段位」
 DAN_TABLE = [
     # (段位名,   累積pt閾値, 表示色)
-    ("新人",     -99999,  "#62574f"),  # 最下位 (負の累積ptでも新人)
-    ("9級",       -100,  "#62574f"),
-    ("8級",          0,  "#62574f"),  # 累積0pt以上で8級
-    ("7級",        100,  "#5a504a"),
-    ("6級",        250,  "#5a504a"),
-    ("5級",        450,  "#5a504a"),
-    ("4級",        700,  "#5a504a"),
-    ("3級",       1000,  "#5a504a"),
-    ("2級",       1400,  "#5a504a"),
-    ("1級",       1800,  "#2b2422"),
+    ("新人",     -99999,  "#56605a"),  # 最下位 (負の累積ptでも新人)
+    ("9級",       -100,  "#56605a"),
+    ("8級",          0,  "#56605a"),  # 累積0pt以上で8級
+    ("7級",        100,  "#525c56"),
+    ("6級",        250,  "#525c56"),
+    ("5級",        450,  "#525c56"),
+    ("4級",        700,  "#525c56"),
+    ("3級",       1000,  "#525c56"),
+    ("2級",       1400,  "#525c56"),
+    ("1級",       1800,  "#1d2320"),
     ("初段",      2300,  "#274f85"),   # 有段者
     ("二段",      3000,  "#274f85"),
     ("三段",      3800,  "#24633f"),
     ("四段",      4700,  "#24633f"),
-    ("五段",      5700,  "#6e5236"),
-    ("六段",      6800,  "#6e5236"),
+    ("五段",      5700,  "#1f4d3a"),
+    ("六段",      6800,  "#1f4d3a"),
     ("七段",      8100,  "#8f4718"),
     ("八段",      9500,  "#8f4718"),   # 平均1.95のプレイヤー2000戦で10560pt → 八段
     ("九段",     11500,  "#9a2f2f"),
@@ -3699,6 +3763,17 @@ RANKING_PT_TABLE = {
 def _rank_to_pt(rank_pos):
     """順位からランキングPTを算出"""
     return RANKING_PT_TABLE.get(rank_pos, 0)
+
+
+def rank_tile(rank, small=False):
+    """着順を小さな牌の形で返す (1着=赤、2着=青、3着=黒。下に緑の牌の背が見える)。CSS は .rk"""
+    try:
+        r = int(rank)
+    except (TypeError, ValueError):
+        return ""
+    if r not in (1, 2, 3):
+        return ""
+    return f'<span class="rk rk{r}{" sm" if small else ""}" title="{r}着">{r}</span>'
 
 
 def _html(s):
@@ -4578,7 +4653,7 @@ def render_paper_sheet(df):
         <table class="score-sheet">
             <thead>
                 <tr class="set-header">
-                    <td colspan="6">📄 第 {int(set_no)} セット &nbsp;<span style="font-size:12px;color:#62574f;font-weight:400;">卓 {int(table_no)}</span></td>
+                    <td colspan="6">📄 第 {int(set_no)} セット &nbsp;<span style="font-size:12px;color:#56605a;font-weight:400;">卓 {int(table_no)}</span></td>
                 </tr>
                 <tr>
                     <th style="width:5%">No</th>
@@ -4615,18 +4690,18 @@ def render_paper_sheet(df):
                 else:
                     char_map = {"1": "①", "2": "②", "3": "③"}
                     d_char = char_map.get(rank_val, rank_val)
-                    color = "#6e5236" if is_1st else ("#62574f" if rank_val == "3" else "#2b2422")
+                    color = "#1f4d3a" if is_1st else ("#56605a" if rank_val == "3" else "#1d2320")
                     rank_span = f'<span class="rank-num" style="color:{color};">{d_char}</span>'
 
                 p_name = row[f"{p_char}さん"]
                 p_type = row[f"{p_char}タイプ"]
                 type_colors = {"A客": "#274f85", "B客": "#8f4718", "AS": "#24633f", "BS": "#9a2f2f"}
-                type_color = type_colors.get(p_type, "#62574f")
+                type_color = type_colors.get(p_type, "#56605a")
 
                 if p_name == last_names[p_char]:
                     display_text = ""
                 else:
-                    display_text = f"{p_name}<span style='font-size:10px;color:{type_color};margin-left:4px;background:rgba(60,40,30,0.07);padding:1px 5px;border-radius:3px;'>{p_type}</span>"
+                    display_text = f"{p_name}<span style='font-size:10px;color:{type_color};margin-left:4px;background:rgba(20,40,30,0.07);padding:1px 5px;border-radius:3px;'>{p_type}</span>"
                     last_names[p_char] = p_name
 
                 cell_content = f'<div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px;"><span>{display_text}</span>{rank_span}</div>'
@@ -4634,13 +4709,13 @@ def render_paper_sheet(df):
 
             note_txt = row["備考"] if row["備考"] else ""
             note_color = "#9a2f2f" if note_txt else "transparent"
-            html += f'<tr><td style="color:#62574f;font-size:12px;">{row["DailyNo"]}</td><td style="color:#62574f;font-size:12px;">{time_str}</td>{ranks_html_list[0]}{ranks_html_list[1]}{ranks_html_list[2]}<td style="color:{note_color};font-size:11px;font-weight:700;">{note_txt}</td></tr>'
+            html += f'<tr><td style="color:#56605a;font-size:12px;">{row["DailyNo"]}</td><td style="color:#56605a;font-size:12px;">{time_str}</td>{ranks_html_list[0]}{ranks_html_list[1]}{ranks_html_list[2]}<td style="color:{note_color};font-size:11px;font-weight:700;">{note_txt}</td></tr>'
 
         fee_color = "#24633f" if fee >= 0 else "#9a2f2f"
         html += f'''<tr class="summary-row">
-            <td colspan="2" style="text-align:right;color:#62574f;font-size:12px;">合計</td>
+            <td colspan="2" style="text-align:right;color:#56605a;font-size:12px;">合計</td>
             <td>ゲーム代: <span style="font-size:18px;color:{fee_color};">{fee}</span> 枚</td>
-            <td colspan="3" style="font-size:11px;text-align:left;color:#62574f;">
+            <td colspan="3" style="font-size:11px;text-align:left;color:#56605a;">
                 A客:{stats["A客"]} / B客:{stats["B客"]} / AS:{stats["AS"]} / BS:{stats["BS"]}
             </td>
         </tr></tbody></table>'''
@@ -4738,7 +4813,7 @@ def render_rating_card(name, rating_info):
             <div>{render_dan_badge(dan_name, dan_color, size="large")}</div>
             <div style="flex:1;">
                 <div style="font-size:0.7rem;color:var(--text-muted);letter-spacing:0.08em;
-                            text-transform:uppercase;font-weight:600;">RATING</div>
+                            font-weight:600;">レート</div>
                 <div style="font-family:'Zen Kaku Gothic New';font-size:1.8rem;font-weight:900;
                             color:{dan_color};line-height:1;">R{rate:.1f}</div>
             </div>
@@ -4747,7 +4822,7 @@ def render_rating_card(name, rating_info):
                 <span style="font-size:1.1rem;color:var(--text-primary);font-weight:700;">{games}</span> 戦
             </div>
         </div>
-        <div style="background:rgba(60,40,30,0.04);border-radius:6px;height:8px;overflow:hidden;">
+        <div style="background:rgba(20,40,30,0.04);border-radius:6px;height:8px;overflow:hidden;">
             <div style="width:{progress}%;height:100%;background:linear-gradient(90deg, {dan_color} 0%, {dan_color}aa 100%);"></div>
         </div>
         <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:0.75rem;color:var(--text-muted);">
@@ -4807,13 +4882,17 @@ def render_recent_rating_history(player_name, last_n=10):
         </div>
         <div style="border-left:1px solid var(--border);padding-left:1.2rem;">
             <div style="font-size:0.7rem;color:var(--text-muted);">トップ数</div>
-            <div style="font-size:1.1rem;font-weight:700;color:var(--accent);">🥇 {top_count}</div>
+            <div style="font-size:1.1rem;font-weight:700;color:var(--accent);">{top_count}回</div>
         </div>
     </div>
     """, unsafe_allow_html=True)
 
+    # 直近の着順を牌の形で並べる (左が古く、右が新しい)
+    tiles = "".join(rank_tile(h["自着順"]) for h in reversed(history))
+    st.markdown(f'<div class="rk-caption">直近{n}回の着順（右が新しい）</div><div class="rk-row">{tiles}</div>',
+                unsafe_allow_html=True)
+
     # --- 詳細テーブル ---
-    rank_emoji = {1: "🥇", 2: "🥈", 3: "🥉"}
     # スマホで横にはみ出さないよう4列にまとめる (回・日時・着順 / 対戦相手 / レート変動 / 段位)
     html = '<table class="stats-table" style="width:100%;font-size:0.85rem;">'
     html += """<thead><tr>
@@ -4842,8 +4921,8 @@ def render_recent_rating_history(player_name, last_n=10):
             delta_color = "var(--text-primary)"
             delta_sign = ""
 
-        # 着順表示
-        my_rank_emoji = rank_emoji.get(h["自着順"], "")
+        # 着順表示 (牌の形)
+        my_rank_emoji = rank_tile(h["自着順"])
         my_rank_color = ("var(--accent)" if h["自着順"] == 1
                         else "var(--text-primary)" if h["自着順"] == 2
                         else "var(--red)")
@@ -4851,7 +4930,7 @@ def render_recent_rating_history(player_name, last_n=10):
         # 対戦相手表示 (レート順ソート済)
         opp_parts = []
         for opp in h["対戦相手"]:
-            opp_rank_emoji = rank_emoji.get(opp["着順"], "")
+            opp_rank_emoji = rank_tile(opp["着順"], small=True)
             opp_rank_color = ("var(--accent)" if opp["着順"] == 1
                              else "var(--text-primary)" if opp["着順"] == 2
                              else "var(--red)")
@@ -4876,7 +4955,7 @@ def render_recent_rating_history(player_name, last_n=10):
         html += f'''<tr style="background:{row_bg};">
             <td style="text-align:center;padding:6px 4px;">
                 <div style="color:var(--text-muted);font-size:0.72rem;line-height:1.3;">#{i+1}<br>{dt_str}</div>
-                <span style="color:{my_rank_color};font-size:1.1rem;">{my_rank_emoji}</span>
+                <span style="font-size:1.0rem;">{my_rank_emoji}</span>
             </td>
             <td style="text-align:left;padding:6px;">{opp_html}</td>
             <td style="text-align:center;padding:6px 4px;font-family:'Zen Kaku Gothic New';">
@@ -4909,12 +4988,12 @@ def render_pending_bar(location_key=""):
         text_col = "var(--red)"
         icon = "⚠️"
     elif cnt >= 10:
-        bg_grad = "linear-gradient(135deg, rgba(168,86,31,0.18) 0%, rgba(138,102,66,0.12) 100%)"
+        bg_grad = "linear-gradient(135deg, rgba(168,86,31,0.18) 0%, rgba(31,77,58,0.12) 100%)"
         border_col = "var(--accent2)"
         text_col = "var(--accent2)"
         icon = "📌"
     else:
-        bg_grad = "linear-gradient(135deg, rgba(47,95,158,0.15) 0%, rgba(138,102,66,0.1) 100%)"
+        bg_grad = "linear-gradient(135deg, rgba(47,95,158,0.15) 0%, rgba(31,77,58,0.1) 100%)"
         border_col = "var(--blue)"
         text_col = "var(--blue)"
         icon = "💾"
@@ -5186,77 +5265,40 @@ def render_today_quick_stats():
 
 # --- ホーム (格好いい版) ---
 def page_home():
-    # ヒーローヘッダー (ロゴ入り)
-    st.markdown(f"""
-    <div class="hero-header">
-        <div class="hero-bg-decoration">
-            <div class="hero-orb hero-orb-1"></div>
-            <div class="hero-orb hero-orb-2"></div>
-        </div>
-        <div class="hero-content">
-            <div class="hero-logo-wrap">
-                <img src="{LOGO_DATA_URI}" class="hero-logo" alt="Pine River" />
-            </div>
-            <div class="hero-badge">🀄 PINE RIVER</div>
-            <div class="hero-title">ぱいん成績管理</div>
-        </div>
+    # 上の帯 (卓の緑): ロゴと名前
+    st.markdown(_html(f"""
+    <div class="home-band">
+        <img src="{LOGO_DATA_URI}" class="home-band-logo" alt="" />
+        <div><b>ぱいん成績管理</b><small>三人麻雀 ぱいんりばー</small></div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
 
     # 未保存ステータスバー
     render_pending_bar(location_key="home")
 
-    # メニュー(縦積みラベル + 説明)
-    st.markdown("""
-    <div style="margin:1.2rem 0 0.7rem 0;">
-        <div style="font-size:0.7rem;color:var(--text-muted);letter-spacing:0.18em;
-                    font-weight:700;text-transform:uppercase;">MENU</div>
-    </div>
-    """, unsafe_allow_html=True)
+    def _go(page_key):
+        st.session_state["page"] = page_key
 
-    # メニュー項目 (絵文字, ラベル, page, カラークラス)
-    menu_items = [
-        ("👤", "個人成績", "personal", "blue"),
-        ("📊", "データ参照", "history", "green"),
-        ("🏆", "ランキング", "ranking", "gold"),
-        ("📅", "月間ランキングPT", "monthly", "orange"),
-        ("📆", "過去の着順表", "sheets", "teal"),
-        ("💴", "収支管理", "profitpt", "green"),
-        ("🤝", "2人対戦データ", "versus2", "purple"),
-        ("👥", "3人対戦データ", "versus3", "pink"),
+    # よく使う「個人成績」だけを大きく。ほかは用途ごとの一覧にする (CSS は .st-key-hm_main / .st-key-hm_list_*)
+    st.markdown('<div class="home-group">自分の成績</div>', unsafe_allow_html=True)
+    with st.container(key="hm_main"):
+        st.button("個人成績", key="home_personal", use_container_width=True, on_click=_go, args=("personal",))
+
+    groups = [
+        ("みんなの順位", [("ランキング", "ranking"), ("月間ランキングPT", "monthly"),
+                         ("2人の対戦データ", "versus2"), ("3人の対戦データ", "versus3")]),
+        ("お店の記録", [("過去の着順表", "sheets"), ("データ参照", "history"), ("収支管理", "profitpt")]),
     ]
-
-    # 2列グリッド (スマホでも2列のまま。CSS は .st-key-home_menu)
-    with st.container(key="home_menu"):
-        for i in range(0, len(menu_items), 2):
-            cols = st.columns(2, gap="small")
-            for j, col in enumerate(cols):
-                idx = i + j
-                if idx >= len(menu_items):
-                    continue
-                icon, label, page_key, color_class = menu_items[idx]
-                with col:
-                    # key 付きの container で囲むと、Streamlit が st-key-menu-<色>-<ページ> クラスを付けるので
-                    # それを目印に CSS で色を付ける (st.markdown の <div> では囲めない)
-                    with st.container(key=f"menu-{color_class}-{page_key}"):
-                        if st.button(f"{icon}  {label}", key=f"home_{page_key}", use_container_width=True):
-                            st.session_state["page"] = page_key
-                            st.rerun()
-
-    # フッター
-    st.markdown("""
-    <div class="home-footer">
-        <div class="home-footer-line"></div>
-        <div class="home-footer-text">
-            🀄 Pine River Score Manager
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+    for gi, (title, items) in enumerate(groups):
+        st.markdown(f'<div class="home-group">{title}</div>', unsafe_allow_html=True)
+        with st.container(key=f"hm_list_{gi}"):
+            for label, page_key in items:
+                st.button(label, key=f"home_{page_key}", use_container_width=True, on_click=_go, args=(page_key,))
 
 # --- 個人成績 (改善版) ---
 def page_personal():
     render_top_nav("personal")
-    st.title("👤 個人成績")
+    st.title("個人成績")
     render_pending_bar(location_key="personal")
 
     df = load_score_data_effective()
@@ -5317,7 +5359,7 @@ def page_personal():
                               else "var(--text-primary)" if pos == 2
                               else "var(--red)" if pos == 3
                               else "var(--text-muted)")
-                row_bg = "rgba(138,102,66,0.08)" if pos == 1 else "transparent"
+                row_bg = "rgba(31,77,58,0.08)" if pos == 1 else "transparent"
                 html += f'''<tr style="background:{row_bg};">
                     <td style="text-align:center;font-weight:900;color:{rank_color};font-size:1.1rem;">
                         {medal} {pos}位
@@ -5509,7 +5551,7 @@ def page_personal():
         </div>
         <div style="display:flex;height:38px;border-radius:8px;overflow:hidden;
                     border:1px solid var(--border);font-weight:800;font-size:0.8rem;">
-            <div style="width:{max(r1_pct,0.1)}%;background:linear-gradient(135deg,#6e5236,#5f462e);
+            <div style="width:{max(r1_pct,0.1)}%;background:linear-gradient(135deg,#1f4d3a,#173b2c);
                         display:flex;align-items:center;justify-content:center;color:#ffffff;
                         min-width:{'40px' if r1_pct > 0 else '0'};white-space:nowrap;overflow:hidden;">
                 {f'🥇{r1_pct:.2f}%' if r1_pct >= 14 else (f'{r1_pct:.1f}%' if r1_pct >= 8 else '')}
@@ -5892,11 +5934,11 @@ def page_personal():
                     color=alt.condition(alt.datum.収支pt >= 0,
                                         alt.value("#24633f"), alt.value("#9a2f2f")),
                     tooltip=["年月", "収支pt", "累計"])
-                _line = _base.mark_line(color="#6e5236", strokeWidth=2.5, point=True).encode(
+                _line = _base.mark_line(color="#1f4d3a", strokeWidth=2.5, point=True).encode(
                     y=alt.Y("累計:Q", title="累計 (pt)"), tooltip=["年月", "累計"])
                 _ch = alt.layer(_bars, _line).resolve_scale(y="independent").properties(
-                    height=280).configure_view(strokeWidth=0, fill="#f1edec").configure_axis(
-                    gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
+                    height=280).configure_view(strokeWidth=0, fill="#f4f5f1").configure_axis(
+                    gridColor="#d9dfda", labelColor="#525c56", titleColor="#525c56")
                 st.altair_chart(_ch, use_container_width=True)
                 st.caption("🟩 プラスの月 / 🟥 マイナスの月 / 🟤 累計の推移")
 
@@ -5909,8 +5951,8 @@ def page_personal():
                         color=alt.condition(alt.datum["1半荘平均"] >= 0,
                                             alt.value("#24633f"), alt.value("#9a2f2f")),
                         tooltip=["年月", "1半荘平均", "打数"]).properties(
-                        height=220).configure_view(strokeWidth=0, fill="#f1edec").configure_axis(
-                        gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
+                        height=220).configure_view(strokeWidth=0, fill="#f4f5f1").configure_axis(
+                        gridColor="#d9dfda", labelColor="#525c56", titleColor="#525c56")
                     st.altair_chart(_ch2, use_container_width=True)
                     st.caption("月ごとの1半荘平均（その月の収支 ÷ その月の打数）")
             _show = _dg.merge(_mg, on="年月", how="left")
@@ -5951,15 +5993,15 @@ def page_personal():
                 f"移動平均({window}戦)": ma.round(3),
             })
             base = alt.Chart(df_tr).encode(x=alt.X("戦:Q", title="直近からの経過"))
-            pts = base.mark_circle(size=45, color="#6e5236", opacity=0.55).encode(
+            pts = base.mark_circle(size=45, color="#1f4d3a", opacity=0.55).encode(
                 y=alt.Y("着順:Q", scale=alt.Scale(domain=[3.3, 0.7]), title="着順"),
                 tooltip=["戦", "着順"])
             line = base.mark_line(color="#274f85", strokeWidth=2.5).encode(
                 y=alt.Y(f"移動平均({window}戦):Q"),
                 tooltip=["戦", f"移動平均({window}戦)"])
             ch = alt.layer(pts, line).properties(height=280).configure_view(
-                strokeWidth=0, fill="#f1edec").configure_axis(
-                gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
+                strokeWidth=0, fill="#f4f5f1").configure_axis(
+                gridColor="#d9dfda", labelColor="#525c56", titleColor="#525c56")
             st.altair_chart(ch, use_container_width=True)
             st.caption("🟤 各対局の着順  /  🔵 移動平均 (下にあるほど好調)")
 
@@ -6213,7 +6255,7 @@ def page_personal():
 
 # --- 編集画面 (バッファ方式) ---
 def page_edit():
-    st.title("🔧 データ修正・削除")
+    st.title("データ修正・削除")
 
     edit_id = st.session_state.get("editing_game_id")
     if not edit_id:
@@ -6331,7 +6373,7 @@ def page_edit():
 # --- 履歴画面 (改善版) ---
 def page_history():
     render_top_nav("history")
-    st.title("📊 過去データ参照")
+    st.title("過去データ参照")
     render_pending_bar(location_key="history")
 
     df = load_score_data_effective()
@@ -6437,13 +6479,13 @@ def _page_shop_analytics(df):
         "👥 プレイヤー稼働", "🔥 繁忙日ランキング",
     ])
 
-    def _bar_chart(df_plot, x_col, y_col, x_title, y_title, color="#6e5236"):
+    def _bar_chart(df_plot, x_col, y_col, x_title, y_title, color="#1f4d3a"):
         ch = alt.Chart(df_plot).mark_bar(color=color, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
             x=alt.X(f"{x_col}:N", title=x_title, sort=None),
             y=alt.Y(f"{y_col}:Q", title=y_title),
             tooltip=list(df_plot.columns),
-        ).properties(height=260).configure_view(strokeWidth=0, fill="#f1edec").configure_axis(
-            gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
+        ).properties(height=260).configure_view(strokeWidth=0, fill="#f4f5f1").configure_axis(
+            gridColor="#d9dfda", labelColor="#525c56", titleColor="#525c56")
         st.altair_chart(ch, use_container_width=True)
 
     # ---------- 月別稼働 ----------
@@ -6614,7 +6656,7 @@ def _page_shop_analytics(df):
 def page_versus2():
     """2人対戦データ専用ページ (ホームから直接アクセス可能)"""
     render_top_nav("versus2")
-    st.title("🤝 2人対戦データ")
+    st.title("2人対戦データ")
     render_pending_bar(location_key="versus2")
 
     df = load_score_data_effective()
@@ -6626,7 +6668,7 @@ def page_versus2():
 def page_versus3():
     """3人対戦データ専用ページ (ホームから直接アクセス可能)"""
     render_top_nav("versus3")
-    st.title("👥 3人対戦データ")
+    st.title("3人対戦データ")
     render_pending_bar(location_key="versus3")
 
     df = load_score_data_effective()
@@ -6793,7 +6835,7 @@ def _page_history_versus_2(df):
             val = matrix[i][j]
             if i == j:
                 cell_color = "var(--text-muted)"  # 同着はあり得ないが念のため
-                bg = "rgba(60,40,30,0.02)"
+                bg = "rgba(20,40,30,0.02)"
             elif i < j:
                 cell_color = "var(--green)"
                 bg = "var(--green-soft)"
@@ -7326,8 +7368,8 @@ def _page_history_overview(df):
                     x=alt.X("戦数", axis=alt.Axis(tickMinStep=1), title="直近ゲーム"),
                 )
                 line_main = base.mark_line(
-                    point=alt.OverlayMarkDef(color="#6e5236", size=80),
-                    color="#6e5236", strokeWidth=2
+                    point=alt.OverlayMarkDef(color="#1f4d3a", size=80),
+                    color="#1f4d3a", strokeWidth=2
                 ).encode(
                     y=alt.Y("着順", scale=alt.Scale(domain=[3.3, 0.7]), title="着順"),
                     tooltip=["戦数", "着順"]
@@ -7343,9 +7385,9 @@ def _page_history_overview(df):
                     chart = alt.layer(line_main, line_avg)
 
                 chart = chart.properties(height=280).configure_view(
-                    strokeWidth=0, fill="#f1edec"
+                    strokeWidth=0, fill="#f4f5f1"
                 ).configure_axis(
-                    gridColor="#e2dbd6", labelColor="#62574f", titleColor="#62574f"
+                    gridColor="#d9dfda", labelColor="#56605a", titleColor="#56605a"
                 )
                 st.altair_chart(chart, use_container_width=True)
                 if "移動平均(5戦)" in df_trend.columns:
@@ -7588,7 +7630,7 @@ PROFIT_MIN_GAMES_COLS = ("1半荘平均", "平均着順", "トップ率", "ラ�
 def page_profit_pt():
     """個人収支 (月別pt) の閲覧ページ"""
     render_top_nav("profitpt")
-    st.title("💴 収支管理")
+    st.title("収支管理")
     render_pending_bar(location_key="profitpt")
     st.caption("プレイヤーごとの月別収支(pt)を閲覧します。プラスは獲得、マイナスは支払いです。"
                "登録・修正はスプレッドシートの `player_profits` シートに直接書き込んでください。")
@@ -7649,11 +7691,11 @@ def page_profit_pt():
                         color=alt.condition(alt.datum.収支pt >= 0,
                                             alt.value("#24633f"), alt.value("#9a2f2f")),
                         tooltip=["年月", "収支pt", "累計"])
-                    line = base.mark_line(color="#6e5236", strokeWidth=2.5, point=True).encode(
+                    line = base.mark_line(color="#1f4d3a", strokeWidth=2.5, point=True).encode(
                         y=alt.Y("累計:Q", title="累計 (pt)"), tooltip=["年月", "累計"])
                     ch = alt.layer(bars, line).resolve_scale(y="independent").properties(
-                        height=300).configure_view(strokeWidth=0, fill="#f1edec").configure_axis(
-                        gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
+                        height=300).configure_view(strokeWidth=0, fill="#f4f5f1").configure_axis(
+                        gridColor="#d9dfda", labelColor="#525c56", titleColor="#525c56")
                     st.altair_chart(ch, use_container_width=True)
                     st.caption("🟩 プラスの月 / 🟥 マイナスの月 / 🟤 累計の推移")
 
@@ -7831,7 +7873,7 @@ def page_profit_pt():
 def page_sheets():
     """過去の着順表 (紙の着順表風に表示)"""
     render_top_nav("sheets")
-    st.title("📆 過去の着順表")
+    st.title("過去の着順表")
     render_pending_bar(location_key="sheets")
     st.caption("日付を選ぶと、その日の対局が紙の着順表と同じ形式で表示されます。")
 
@@ -8084,7 +8126,7 @@ def render_score_sheet(df_day):
 
 def page_monthly():
     render_top_nav("monthly")
-    st.title("📅 月間成績")
+    st.title("月間成績")
     render_pending_bar(location_key="monthly")
 
     tab_stats, tab_pt = st.tabs(["📊 月間成績ランキング", "🏆 月間ランキングPT"])
@@ -8431,7 +8473,7 @@ def _render_monthly_stats():
 # --- ランキング画面 ---
 def page_ranking():
     render_top_nav("ranking")
-    st.title("🏆 ランキング")
+    st.title("ランキング")
     render_pending_bar(location_key="ranking")
 
     df = load_score_data_effective()

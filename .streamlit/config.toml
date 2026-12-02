@@ -1,20 +1,20 @@
 [theme]
-# ぱいん成績管理: 「平らなキー」(温かいベージュ × フラットな白いキー × こげ茶) のライトテーマ
+# ぱいん成績管理: 「平らなキー」(卓の緑 × 牌の白 × 明るい灰緑の背景) のライトテーマ
 # メインアプリ・入力アプリ共通。どちらのアプリも、部品の色は CSS でも固定している。
 
 base = "light"
 
 # 背景 (アプリ全体)
-backgroundColor = "#e9e4e2"
+backgroundColor = "#eceee9"
 
 # ウィジェット(セレクトボックス・入力欄・表)の背景
-secondaryBackgroundColor = "#f8f6f5"
+secondaryBackgroundColor = "#fbfbf7"
 
 # 文字色
-textColor = "#2b2422"
+textColor = "#1d2320"
 
-# アクセントカラー (こげ茶)
-primaryColor = "#6e5236"
+# アクセントカラー (卓の緑)
+primaryColor = "#1f4d3a"
 
 font = "sans serif"
 
