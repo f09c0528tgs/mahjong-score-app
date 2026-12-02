@@ -152,7 +152,8 @@ button[role="tab"][aria-selected="true"] {
     width: 100% !important; max-width: none !important; gap: 8px !important; flex-wrap: wrap !important;
 }
 button[data-testid^="stBaseButton-segmented_control"] {
-    flex: 1 1 auto !important;
+    /* width="stretch" だとボタン1つが幅100%になり縦に積まれるので、同じ行で等分する (入りきらないときだけ折り返す) */
+    flex: 1 1 0 !important; width: auto !important; min-width: fit-content !important;
     min-height: 46px !important;
     padding: 0 0.5rem !important;
     border-radius: var(--radius) !important;
@@ -226,18 +227,19 @@ button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
     border-top: 1px solid #b9cdbf; padding-top: 0.5rem; margin-top: 0.5rem; width: 100% !important;
 }
 /* 3つの着順キーは同じ幅で、枠の左右いっぱいに (左に寄らないように) */
-.st-key-rank_area .stButtonGroup { width: 100% !important; max-width: none !important; }
-.st-key-rank_area .stButtonGroup div:has(> button) {
+.st-key-rank_area .stButtonGroup, .st-key-fix_rank_area .stButtonGroup { width: 100% !important; max-width: none !important; }
+.st-key-rank_area .stButtonGroup div:has(> button), .st-key-fix_rank_area .stButtonGroup div:has(> button) {
     display: flex !important; flex: 1 1 100% !important; width: 100% !important; max-width: none !important; flex-wrap: nowrap !important;
 }
-.st-key-rank_area .stButtonGroup button { flex: 1 1 0 !important; min-width: 0 !important; }
+.st-key-rank_area .stButtonGroup button, .st-key-fix_rank_area .stButtonGroup button { flex: 1 1 0 !important; min-width: 0 !important; }
 .st-key-rank_area [data-testid="stWidgetLabel"] p {
     font-size: 0.95rem !important; font-weight: 800 !important; color: #1d2320 !important;
 }
 /* 着順のキーはさらに大きく (テンキーのような押しやすさ) */
 .st-key-rank_area button[data-testid^="stBaseButton-segmented_control"],
 .st-key-fix_rank_area button[data-testid^="stBaseButton-segmented_control"] { min-height: 64px !important; }
-.st-key-rank_area button[data-testid^="stBaseButton-segmented_control"] p {
+.st-key-rank_area button[data-testid^="stBaseButton-segmented_control"] p,
+.st-key-fix_rank_area button[data-testid^="stBaseButton-segmented_control"] p {
     font-size: 1.1rem !important; font-weight: 800 !important;
 }
 /* 着順のキー: 選んだ着順は「牌」の形 (白い面 + 下に緑の牌の背。1着=赤 2着=青 3着=黒)。まだのキーは平らな灰緑 */
