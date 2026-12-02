@@ -465,8 +465,12 @@ hr { border-color: var(--border) !important; }
     padding: 2px 4px;
 }
 .paper-table .col-no {
-    background: #f1ebe5; font-weight: 700; width: 28px; color: #4a403b;
-    font-size: 0.68rem;
+    background: #f1ebe5; font-weight: 700; width: 40px; color: #4a403b;
+    font-size: 0.68rem; line-height: 1.2; padding: 1px 2px;
+}
+/* 回の番号の下の時刻 (記録した時刻) */
+.paper-table .no-time {
+    display: block; font-family: var(--mono); font-size: 0.6rem; font-weight: 500; color: #56605a; letter-spacing: -0.02em;
 }
 .paper-table .seat-head-A, .paper-table .seat-head-B, .paper-table .seat-head-C { width: 33%; }
 .paper-table .name-row td {
@@ -622,6 +626,27 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
     .st-key-close_area_today, .st-key-close_area_past { max-width: 600px; }
     .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: start; gap: 12px; margin-bottom: 10px; }
     .paper-wrap .paper-foot { max-width: 560px; }
+}
+
+/* ---------- 締めの一覧 (締めるとき・締めたあとに画面の上に重ねて出す) ---------- */
+[data-testid="stDialog"] [role="dialog"] { background: var(--bg-main) !important; color: var(--text-primary) !important; }
+[data-testid="stDialog"] [role="dialog"] h2, [data-testid="stDialog"] [role="dialog"] [aria-label="Close"] svg { color: var(--text-primary) !important; }
+.cdlg-lead { font-size: 0.95rem; margin-bottom: 0.6rem; color: var(--text-primary); }
+.cdlg-grid { display: grid; grid-template-columns: 1fr; gap: 0 12px; align-items: start; }
+@media (min-width: 700px) { .cdlg-grid { grid-template-columns: 1fr 1fr; } }
+.cdlg-total { font-size: 0.95rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.2rem; }
+.cdlg-total b { font-family: var(--mono); font-size: 1.7rem; color: var(--brown); margin: 0 2px; }
+.cdlg-sub { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-top: 0.5rem; }
+.cdlg-open { color: #8a3c13; }
+.cdlg-tiles { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 6px; }
+.cdlg-tile { background: var(--key); border: 1px solid var(--border); border-radius: 10px; padding: 6px 2px; text-align: center; min-width: 0; }
+.cdlg-tile span { display: block; font-size: 0.68rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; letter-spacing: -0.04em; }
+.cdlg-tile b { font-family: var(--mono); font-size: 1.6rem; font-weight: 800; color: var(--brown); line-height: 1.2; }
+.cdlg-tile.zero b { color: var(--text-muted); font-weight: 500; }
+/* 締める前の [やめる] [締める] は、着順表を下まで見ている間も画面の下に出しておく */
+[data-testid="stLayoutWrapper"]:has(> .st-key-close_confirm) {
+    position: sticky !important; bottom: 0; z-index: 5;
+    background: var(--bg-main); padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--border);
 }
 </style>
 """
@@ -1406,7 +1431,7 @@ def get_available_dates(df):
 # ==========================================
 # 5. 紙の着順表を描画する (写真の形式を再現)
 # ==========================================
-def render_paper_sheet(df_day, target_date, fees=None):
+def render_paper_sheet(df_day, target_date, fees=None, side_by_side=False):
     """
     指定日の対局を「紙の着順表」風に表示する。
     卓ごとに、各局の実際の着席メンバーを正確に表示。
@@ -1418,11 +1443,22 @@ def render_paper_sheet(df_day, target_date, fees=None):
         return
 
     tables = sorted(df_day["TableNo"].unique()) if "TableNo" in df_day.columns else [1]
+    # side_by_side: 卓を横に並べる (締めの一覧用。スマホでは Streamlit が縦に並べ直す)
+    per_row = min(len(tables), 3) if side_by_side else 1
+    if per_row == 1:
+        for table_no in tables:
+            _render_one_sheet(df_day, table_no, fees)
+        return
+    for i in range(0, len(tables), per_row):
+        for place, table_no in zip(st.columns(per_row), tables[i:i + per_row]):
+            with place:
+                _render_one_sheet(df_day, table_no, fees)
 
-    for table_no in tables:
-        df_tbl = df_day[df_day["TableNo"] == table_no].copy()
-        if df_tbl.empty:
-            continue
+
+def _render_one_sheet(df_day, table_no, fees):
+    """1卓分 (見出し + 着順表)"""
+    df_tbl = df_day[df_day["TableNo"] == table_no].copy()
+    if not df_tbl.empty:
         st.markdown(_html(f'<div class="paper-title" style="border-top: 4px solid {table_color(table_no)};">'
                           f'{table_mark(table_no)} {int(table_no)}卓</div>'), unsafe_allow_html=True)
         _render_table(df_tbl, get_fee_cuts(fees, table_no))
@@ -1453,6 +1489,13 @@ def _fee_row_html(info, cut):
         f'<div class="fee-detail">{detail}</div>'
         '</td></tr>'
     )
+
+
+def _time_html(t):
+    """着順表の「回」の欄に出す時刻 (例: 14:05)。日時が読めない回は出さない"""
+    if t is None or pd.isna(t) or t.year <= 1900:
+        return ""
+    return f'<span class="no-time">{t.strftime("%H:%M")}</span>'
 
 
 PAPER_CHUNK = 20   # 着順表の1列の回数。紙の着順表と同じく、左の列を上から下まで埋めてから次の列へ進む
@@ -1528,8 +1571,8 @@ def _render_table(df_tbl, cuts=None):
                 name_html += f'<td>{nm}{type_disp}</td>'
             name_html += '</tr>'
 
-            # 着順行 (回の番号はその日・その卓での連番。内部用の GameNo は出さない)
-            row_html = f'<tr><td class="col-no">{game_idx}</td>'
+            # 着順行 (回の番号はその日・その卓での連番。内部用の GameNo は出さない)。番号の下に記録の時刻
+            row_html = f'<tr><td class="col-no">{game_idx}{_time_html(row.get("日時Obj"))}</td>'
             for seat in ["A", "B", "C"]:
                 rk = cur_ranks[seat]
                 if rk == 1:
@@ -2660,6 +2703,118 @@ def _close_card_html(title, status, cols, done):
     """)
 
 
+def _close_scope(df_day, fees, hi, until=""):
+    """
+    締めの時点までの対局と集金。対局は GameNo が hi 以下、集金は締めた時刻 (until) までに集めたものだけ
+    (締めたあとに集めた分を「集金済」と出さないように)。hi=None ならいまの時点まで全部
+    """
+    if hi is None:
+        return df_day, fees
+    df = df_day[pd.to_numeric(df_day["GameNo"], errors="coerce") <= hi]
+    f = fees
+    if f is not None and not f.empty:
+        keep = f["LastGameNo"] <= hi
+        u = pd.to_datetime(str(until or "").strip(), errors="coerce")
+        if pd.notna(u):   # 時刻が読めない集金は残す
+            keep &= ~(parse_datetime_mixed(f["日時"].astype(str).str.strip()) > u)
+        f = f[keep]
+    return df, f
+
+
+def _close_fee_card_html(df_scope, fees_scope):
+    """締めの一覧に出すゲーム代のカード (全卓の合計・タイプ別の内訳・卓ごとの集金済/未集金)"""
+    info = calc_game_fee(df_scope)
+    lines = "".join(f'<div class="fee-line"><span>{TYPE_LABELS[t]}のトップ {n}回 × {unit}枚</span><b>{sub}枚</b></div>'
+                    for t, n, unit, sub in info["lines"])
+    lines += "".join(f'<div class="fee-line fee-disc"><span>値引き（{t}）{n}回</span><b>−{sub}枚</b></div>'
+                     for t, n, unit, sub in info["discounts"])
+    if info["unknown"]:
+        lines += f'<div class="fee-line"><span>タイプ不明のトップ {info["unknown"]}回</span><b>0枚</b></div>'
+    tables = ""
+    for t in sorted(df_scope["TableNo"].unique()) if not df_scope.empty else []:
+        df_t = df_scope[df_scope["TableNo"] == t]
+        cuts = get_fee_cuts(fees_scope, t)
+        last_cut = cuts[-1]["LastGameNo"] if cuts else None
+        done_mask = df_t["GameNo"] <= last_cut if last_cut is not None else pd.Series(False, index=df_t.index)
+        done_fee = calc_game_fee(df_t[done_mask])["total"]
+        open_fee = calc_game_fee(df_t[~done_mask])["total"]
+        state = f"集金済 {done_fee}枚" + (f"・<b class=\"cdlg-open\">未集金 {open_fee}枚</b>" if open_fee else "")
+        tables += (f'<div class="fee-line"><span>{table_tag_html(t)} {len(df_t)}回</span>'
+                   f'<span>{state}</span></div>')
+    return (f'<div class="close-card"><div class="close-head"><span class="close-title">ゲーム代</span>'
+            f'<span class="close-status">{info["games"]}回分</span></div>'
+            f'<div class="cdlg-total">合計 <b>{info["total"]}</b>枚</div>{lines}'
+            f'<div class="cdlg-sub">卓ごと</div>{tables}</div>')
+
+
+def _close_dialog(df_day, target_date, kind, confirm, mid_no, day_no, closed_at, closed_dt=""):
+    """
+    締めの一覧 (画面の上に重ねて出す)。締めの時点までの、トップ回数・ゲーム代・全卓の着順表をまとめて見せる。
+    confirm=True なら「締める」前の確認で、下に [やめる] [締める] を出す。
+    """
+    ss = st.session_state
+    hi = None if confirm else (mid_no if kind == CLOSE_MID else day_no)
+    fees = load_fee_collections()
+    df_scope, fees_scope = _close_scope(df_day, fees, hi, closed_dt)
+    game_nos = pd.to_numeric(df_scope["GameNo"], errors="coerce")
+
+    if kind == CLOSE_DAY and mid_no is not None:
+        cols = [("中間締めまで", count_tops(df_scope[game_nos <= mid_no])),
+                ("中間締めのあと", count_tops(df_scope[game_nos > mid_no])), ("1日合計", count_tops(df_scope))]
+    else:
+        cols = [("いまの時点" if confirm else f"{kind}まで", count_tops(df_scope))]
+    weekday = "月火水木金土日"[target_date.weekday()]
+    when = f"{target_date.strftime('%m月%d日')}（{weekday}）"
+    if confirm:
+        lead = f"{when} の、いまの時点までの <b>{len(df_scope)}回</b> で{kind}をします。"
+    else:
+        lead = f"{when} {closed_at} の{kind}までの <b>{len(df_scope)}回</b> です。"
+    if len(cols) == 1:   # 1列だけなら、タイプごとの数を横に並べて小さくまとめる
+        c = cols[0][1]
+        items = [(TYPE_LABELS[t], c["tops"][t]) for t in TYPE_BUTTON_ORDER]
+        if c["unknown"]:
+            items.append(("タイプ不明", c["unknown"]))
+        tiles = "".join(f'<div class="cdlg-tile{" zero" if n == 0 else ""}"><span>{lbl}</span><b>{n}</b></div>'
+                        for lbl, n in items)
+        top_html = (f'<div class="close-card"><div class="close-head"><span class="close-title">トップ回数</span>'
+                    f'<span class="close-status">全卓の合計 {c["games"]}回</span></div>'
+                    f'<div class="cdlg-tiles" style="--n:{len(items)}">{tiles}</div></div>')
+    else:
+        top_html = _close_card_html("トップ回数", "全卓の合計", cols, False)
+    st.markdown(_html(f'<div class="cdlg-lead">{lead}</div><div class="cdlg-grid">'
+                      f'{top_html}'
+                      f'{_close_fee_card_html(df_scope, fees_scope)}</div>'), unsafe_allow_html=True)
+    _step_label("着順表", "回の番号の下は記録した時刻")
+    if df_scope.empty:
+        st.info("この時点までの対局はありません。")
+    else:
+        render_paper_sheet(df_scope, target_date, fees_scope, side_by_side=True)
+
+    if not confirm:
+        return
+    with st.container(key="close_confirm"):
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("やめる", use_container_width=True, key="close_cancel"):
+                ss.pop("close_dialog", None)
+                st.rerun()
+        with c2:
+            do_it = st.button(f"{kind}をする", type="primary", use_container_width=True, key="close_do")
+    if do_it:
+        with st.spinner("保存中..."):
+            ok, err, c = do_closing(kind)
+        if ok:
+            ss.pop("close_dialog", None)
+            ss["close_flash"] = f"{kind}をしました（{c['games']}回分）"
+            st.rerun()
+        else:
+            st.error(f"締めを記録できませんでした: {err}")
+
+
+def _on_close_dialog_dismiss():
+    st.session_state.pop("close_dialog", None)
+
+
 def render_closing_section(df_day, closings, target_date, editable=True):
     """
     中間締め・1日締めの欄。締めた時点までの対局で、各タイプのトップ回数を一覧にする。
@@ -2716,50 +2871,51 @@ def render_closing_section(df_day, closings, target_date, editable=True):
                     unsafe_allow_html=True)
         undo_kind = None
 
-    if not editable:
-        return
+    # --- 締めの一覧 (締めたあとはいつでも見られる。押すと画面の上に重ねて出す) ---
+    tab = "today" if editable else "past"
 
-    # --- 締めるボタン (押すと確認を出す) ---
+    def _open(kind, confirm):
+        ss["close_dialog"] = {"kind": kind, "confirm": confirm, "date": target_date.isoformat(), "tab": tab}
+
+    views = [k for k, rec in ((CLOSE_MID, mid), (CLOSE_DAY, day)) if rec]
+    if views:
+        with st.container(key=f"close_views_{tab}"):
+            cs = st.columns(len(views))
+            for col, kind in zip(cs, views):
+                with col:
+                    st.button(f"{kind}までの着順表を見る", use_container_width=True, key=f"close_view_{tab}_{kind}",
+                              on_click=_open, args=(kind, False))
+
+    # --- 締めるボタン (押すと、ここまでの着順表・トップ回数・ゲーム代を見てから締められる) ---
     choices = []
-    if not mid and not day:
+    if editable and not mid and not day:
         choices.append(CLOSE_MID)
-    if not day:
+    if editable and not day:
         choices.append(CLOSE_DAY)
-
-    confirm = ss.get("close_confirm")
-    if confirm in choices:
-        n_games = len(df_day)
-        note = ""
-        if confirm == CLOSE_DAY and not mid:
-            note = "（今日はまだ中間締めをしていません）"
-        st.warning(f"今日のここまでの {n_games}回分で「{confirm}」をします。よろしいですか？{note}")
-        with st.container(key="close_confirm"):
-            c1, c2 = st.columns(2)
-            with c1:
-                if st.button("やめる", use_container_width=True, key="close_cancel"):
-                    ss.pop("close_confirm", None)
-                    st.rerun()
-            with c2:
-                do_it = st.button("締める", type="primary", use_container_width=True, key="close_do")
-        if do_it:
-            with st.spinner("保存中..."):
-                ok, err, c = do_closing(confirm)
-            ss.pop("close_confirm", None)
-            if ok:
-                ss["close_flash"] = f"{confirm}をしました（{c['games']}回分）"
-                st.rerun()
-            else:
-                st.error(f"締めを記録できませんでした: {err}")
-    elif choices:
+    if choices:
         with st.container(key="close_btns"):
             cs = st.columns(len(choices))
             for col, kind in zip(cs, choices):
                 with col:
                     label = "中間締めをする" if kind == CLOSE_MID else "1日を締める"
-                    if st.button(label, use_container_width=True, key=f"close_start_{kind}",
-                                 type="primary" if kind == CLOSE_DAY and mid else "secondary"):
-                        ss["close_confirm"] = kind
-                        st.rerun()
+                    st.button(label, use_container_width=True, key=f"close_start_{kind}",
+                              type="primary" if kind == CLOSE_DAY and mid else "secondary",
+                              on_click=_open, args=(kind, True))
+
+    dlg = ss.get("close_dialog")
+    if dlg and dlg["tab"] == tab and dlg["date"] == target_date.isoformat():
+        kind, confirm = dlg["kind"], dlg["confirm"]
+        if (confirm and kind not in choices) or (not confirm and kind not in views):
+            ss.pop("close_dialog", None)   # ほかの端末で締められた・取り消されたなど
+        else:
+            rec = done.get(kind)
+            title = f"{kind}の確認" if confirm else f"{kind}までの着順表"
+            st.dialog(title, width="large", on_dismiss=_on_close_dialog_dismiss)(_close_dialog)(
+                df_day, target_date, kind, confirm, mid_no, day_no,
+                _hhmm(rec["日時"]) if rec else "", str(rec["日時"]) if rec else "")
+
+    if not editable:
+        return
 
     if undo_kind:
         if st.button(f"{undo_kind}を取り消す", key="close_undo", use_container_width=True,
