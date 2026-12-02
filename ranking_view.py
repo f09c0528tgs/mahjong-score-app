@@ -2680,12 +2680,13 @@ def _hhmm(text):
 
 def _close_card_html(title, status, parts, done):
     """
-    締めの欄のカード。parts = [(見出し, その範囲の対局)]。それぞれを A・B の2段の表 (_ab_table_html) で出す。
+    締めの欄のカード。parts = [(見出し, その範囲の対局[, それより前の対局])]。それぞれを A・B の2段の表 (_ab_table_html) で出す。
     見出しが1つだけのときは表の上の見出しを省く
     """
     tables = "".join(
-        (f'<div class="ab-part">{lbl}<span>{len(d)}回</span></div>' if len(parts) > 1 else "") + _ab_table_html(d)
-        for lbl, d in parts)
+        (f'<div class="ab-part">{p[0]}<span>{len(p[1])}回</span></div>' if len(parts) > 1 else "")
+        + _ab_table_html(p[1], p[2] if len(p) > 2 else None)
+        for p in parts)
     return _html(f"""
         <div class="close-card {'done' if done else 'open'}">
           <div class="close-head"><span class="close-title">{title}</span><span class="close-status">{status}</span></div>
@@ -2743,30 +2744,44 @@ def _ab_stats(df_games):
 AS_BACK_EVERY = 6   # Aスタッフゲームバック: 同じ人が Aスタッフとして6回打つごとに1枚
 
 
-def _as_back(df_games):
-    """
-    Aスタッフゲームバック。Aスタッフ (AS) として打った回数を人ごとに数え、6回ごとに1枚 (端数は切り捨て) を足す。
-    例: 泉 14回 → 2枚、宇野 5回 → 0枚 → 合計 2枚。ゲーム代の枚数には影響しない。
-    Returns: (合計枚数, [(名前, 回数, 枚数)] 回数の多い順)
-    """
+def _as_counts(df_games):
+    """Aスタッフ (AS) として打った回数を人ごとに数える"""
     counts = {}
     for row in df_games.to_dict("records"):
         for seat in SEATS:
             name = str(row.get(f"{seat}さん", "")).strip()
             if name and _normalize_play_type(row.get(f"{seat}タイプ", "")) == "AS":
                 counts[name] = counts.get(name, 0) + 1
-    people = sorted(((n, c, c // AS_BACK_EVERY) for n, c in counts.items()), key=lambda x: -x[1])
-    return sum(p[2] for p in people), people
+    return counts
 
 
-def _ab_table_html(df_games):
+def _as_back(df_games, df_before=None):
+    """
+    Aスタッフゲームバック。Aスタッフ (AS) として打った回数を人ごとに数え、6回ごとに1枚 (端数は切り捨て) を足す。
+    例: 泉 14回 → 2枚、宇野 5回 → 0枚 → 合計 2枚。ゲーム代の枚数には影響しない。
+    回数は1日通しで数える。df_before (その日のこの範囲より前の対局。「中間締めのあと」なら中間締めまで) を渡すと、
+    1日通しの回数で数えて、この範囲で新しく6回に届いた分だけを出す
+    (例: 中間締めまで4回・そのあと4回 → 中間締めまで0枚・そのあと1枚。足すと1日合計と同じ)。
+    Returns: (合計枚数, [(名前, この範囲の回数, それより前の回数, 枚数)] 回数の多い順)
+    """
+    now = _as_counts(df_games)
+    before = _as_counts(df_before) if df_before is not None else {}
+    people = []
+    for n, c in now.items():
+        b = before.get(n, 0)
+        people.append((n, c, b, (b + c) // AS_BACK_EVERY - b // AS_BACK_EVERY))
+    people.sort(key=lambda x: -(x[1] + x[2]))
+    return sum(p[3] for p in people), people
+
+
+def _ab_table_html(df_games, df_before=None):
     """
     A を上の段、B を下の段にした表 (客トップ・Sトップ・ゲーム代・ゲーム代バック)。左上の角に合計トップ数。
     ゲーム代バック = 値引き (２人飛ばし −2枚 など) の合計枚数。ゲーム代はバックを引いたあとの枚数。
     いちばん右に Aスタッフゲームバック (_as_back。A の段だけ。ゲーム代には影響しない)
     """
     ab = _ab_stats(df_games)
-    as_back, as_people = _as_back(df_games)
+    as_back, as_people = _as_back(df_games, df_before)
     rows = [("A", "A", ab["A"]), ("B", "B", ab["B"])]
     if ab["?"]["tops"]:
         rows.append(("?", "不明", ab["?"]))
@@ -2793,7 +2808,8 @@ def _ab_table_html(df_games):
                 + "（ゲーム代はバックを引いたあとの枚数）</div>")
     if as_people:
         note += ('<div class="ab-note ab-note-as">Aスタッフゲームバック（6回ごとに1枚）：'
-                 + "・".join(f"{html_escape(n)} {c}回→{b}枚" for n, c, b in as_people) + "</div>")
+                 + "・".join(f"{html_escape(n)} {f'{b}+{c}={b + c}' if b else c}回→{k}枚" for n, c, b, k in as_people)
+                 + "</div>")
     return (f'<table class="ab-table"><thead><tr><th class="ab-corner">計<b>{tops}</b></th><th>客<br>トップ</th><th>S<br>トップ</th>'
             f'<th>ゲーム代</th><th>ゲーム代<br>バック</th><th class="ab-as-head">Aスタッフ<br>ゲーム<br>バック</th></tr></thead><tbody>{body}</tbody></table>{note}')
 
@@ -2826,10 +2842,10 @@ def _close_dialog(df_day, target_date, kind, confirm, mid_no, day_no, closed_at,
     game_nos = pd.to_numeric(df_scope["GameNo"], errors="coerce")
 
     if kind == CLOSE_DAY and mid_no is not None:
-        parts = [("1日合計", df_scope), ("中間締めまで", df_scope[game_nos <= mid_no]),
-                 ("中間締めのあと", df_scope[game_nos > mid_no])]
+        parts = [("1日合計", df_scope, None), ("中間締めまで", df_scope[game_nos <= mid_no], None),
+                 ("中間締めのあと", df_scope[game_nos > mid_no], df_scope[game_nos <= mid_no])]
     else:
-        parts = [("いまの時点" if confirm else f"{kind}まで", df_scope)]
+        parts = [("いまの時点" if confirm else f"{kind}まで", df_scope, None)]
     weekday = "月火水木金土日"[target_date.weekday()]
     when = f"{target_date.strftime('%m月%d日')}（{weekday}）"
     if confirm:
@@ -2840,8 +2856,8 @@ def _close_dialog(df_day, target_date, kind, confirm, mid_no, day_no, closed_at,
     blocks = "".join(
         f'<div class="close-card"><div class="close-head">'
         f'<span class="close-title">{lbl}</span><span class="close-status">全卓 {len(d)}回</span></div>'
-        f'{_ab_table_html(d)}{_close_fee_by_table_html(df_scope, fees_scope) if i == 0 else ""}</div>'
-        for i, (lbl, d) in enumerate(parts))
+        f'{_ab_table_html(d, before)}{_close_fee_by_table_html(df_scope, fees_scope) if i == 0 else ""}</div>'
+        for i, (lbl, d, before) in enumerate(parts))
     st.markdown(_html(f'<div class="cdlg-lead">{lead}</div><div class="cdlg-grid">{blocks}</div>'),
                 unsafe_allow_html=True)
     _step_label("着順表", "回の番号の下は記録した時刻")
@@ -2911,7 +2927,7 @@ def render_closing_section(df_day, closings, target_date, editable=True):
         if mid:
             status = f"✅ 中間締め {_hhmm(mid['日時'])} ／ 1日締め {_hhmm(day['日時'])}"
             parts = [("1日合計", part(hi=day_no)), ("中間締めまで", part(hi=mid_no)),
-                     ("中間締めのあと", part(lo=mid_no, hi=day_no))]
+                     ("中間締めのあと", part(lo=mid_no, hi=day_no), part(hi=mid_no))]
         else:
             parts = [("1日合計", part(hi=day_no))]
         st.markdown(_close_card_html("1日締め", status, parts, True), unsafe_allow_html=True)
@@ -2923,7 +2939,7 @@ def render_closing_section(df_day, closings, target_date, editable=True):
     elif mid:
         now_after = part(lo=mid_no)
         st.markdown(_close_card_html("中間締め", f"✅ 済 {_hhmm(mid['日時'])}",
-                                     [("中間締めまで", part(hi=mid_no)), ("そのあと（いま）", now_after)], True),
+                                     [("中間締めまで", part(hi=mid_no)), ("そのあと（いま）", now_after, part(hi=mid_no))], True),
                     unsafe_allow_html=True)
         undo_kind = CLOSE_MID
     else:
