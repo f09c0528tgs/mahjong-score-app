@@ -195,6 +195,20 @@ button[data-testid="stBaseButton-pillsActive"] {
 }
 button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 
+/* タイプの4つのボタン (成績を付ける・まちがいを直す・新規登録): 文字の長さに関係なく同じ幅に */
+[class*="st-key-sel_type_"] .stButtonGroup div:has(> button),
+[class*="st-key-fix_"][class*="_type_"] .stButtonGroup div:has(> button),
+.st-key-reg_type .stButtonGroup div:has(> button) { flex-wrap: nowrap !important; gap: 6px !important; }
+[class*="st-key-sel_type_"] .stButtonGroup button,
+[class*="st-key-fix_"][class*="_type_"] .stButtonGroup button,
+.st-key-reg_type .stButtonGroup button { flex: 1 1 0 !important; min-width: 0 !important; padding: 0 0.15rem !important; }
+/* 選んだボタンは枠が2pxなので、まだのボタンも2px (透明) にして幅をそろえる */
+[class*="st-key-sel_type_"] button[data-testid="stBaseButton-segmented_control"],
+[class*="st-key-fix_"][class*="_type_"] button[data-testid="stBaseButton-segmented_control"],
+.st-key-reg_type button[data-testid="stBaseButton-segmented_control"] { border: 2px solid transparent !important; }
+[class*="st-key-sel_type_"] .stButtonGroup button p,
+[class*="st-key-fix_"][class*="_type_"] .stButtonGroup button p,
+.st-key-reg_type .stButtonGroup button p { font-size: clamp(0.72rem, 3.4vw, 0.95rem) !important; white-space: nowrap !important; letter-spacing: -0.02em; }
 /* ゲーム代バック (備考) の3つのボタン: 同じ幅で横いっぱいに。狭い画面では文字を2行に折り返す */
 [class*="st-key-memo_"] .stButtonGroup, [class*="st-key-fix_"][class*="_memo"] .stButtonGroup { width: 100% !important; max-width: none !important; }
 [class*="st-key-memo_"] .stButtonGroup div:has(> button),
