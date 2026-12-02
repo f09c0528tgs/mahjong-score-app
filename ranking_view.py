@@ -194,6 +194,19 @@ button[data-testid="stBaseButton-pillsActive"] {
 }
 button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 
+/* 着順の欄: 枠で囲んだカード。席ごとに線で区切り、席と名前を太く */
+.st-key-rank_area {
+    background: #fbfbf7; border: 2px solid #9fb5a8; border-radius: 14px;
+    padding: 0.55rem 0.75rem 0.8rem; gap: 0 !important; margin: 0.3rem 0 0.4rem;
+}
+.st-key-rank_area .step-label { margin: 0 0 0.2rem; }
+.st-key-rank_area .step-label b { font-size: 1rem; color: #1f4d3a; }
+.st-key-rank_area .stElementContainer:has(.stButtonGroup) {
+    border-top: 1px solid #dde3dd; padding-top: 0.45rem; margin-top: 0.45rem;
+}
+.st-key-rank_area [data-testid="stWidgetLabel"] p {
+    font-size: 0.95rem !important; font-weight: 800 !important; color: #1d2320 !important;
+}
 /* 着順のキーはさらに大きく (テンキーのような押しやすさ) */
 .st-key-rank_area button[data-testid^="stBaseButton-segmented_control"],
 .st-key-fix_rank_area button[data-testid^="stBaseButton-segmented_control"] { min-height: 64px !important; }
@@ -2297,7 +2310,7 @@ def page_input():
 
     # --- 備考 (タップで選ぶ。複数選べる。保存すると空に戻る) ---
     memo_sel = st.pills(
-        "備考（あれば）", MEMO_OPTIONS, selection_mode="multi",
+        "ゲーム代バック", MEMO_OPTIONS, selection_mode="multi",
         format_func=lambda m: f"{m}（−{NOTE_DISCOUNTS[m]}枚）",
         key=f"memo_{table_no}_{ss['input_round']}",
     ) or []
