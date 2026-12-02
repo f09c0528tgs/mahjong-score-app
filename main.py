@@ -5660,8 +5660,70 @@ def page_personal():
         </table>
         """, unsafe_allow_html=True)
 
+        # --- 1半荘あたり・着順 (収支を登録した月の対局だけで計算) ---
+        _all_pp = load_player_profits()
+        _st_all = compute_profit_per_game_stats(_all_pp)
+        _me = _st_all[_st_all["名前"] == str(selected_player).strip()]
+        if not _me.empty:
+            _me = _me.iloc[0]
+
+            def _pc(v):
+                if v is None or pd.isna(v):
+                    return "var(--text-primary)"
+                return "var(--green)" if v > 0 else "var(--red)" if v < 0 else "var(--text-primary)"
+
+            def _fpt(v, digits=1):
+                return "−" if v is None or pd.isna(v) else f"{v:+,.{digits}f}"
+
+            def _fpct(v):
+                return "−" if v is None or pd.isna(v) else f"{v * 100:.1f}%"
+
+            # 店内順位 (規定打数に届いた人の中で、1半荘平均の高い順)
+            _min_g = PROFIT_RANK_MIN_GAMES
+            _elig = _st_all[(_st_all["打数"] >= _min_g) & _st_all["1半荘平均"].notna()]
+            if int(_me["打数"]) >= _min_g and pd.notna(_me["1半荘平均"]) and not _elig.empty:
+                _rank_no = int((_elig["1半荘平均"] > _me["1半荘平均"]).sum()) + 1
+                _rank_txt = f"{len(_elig)}人中 {_rank_no}位"
+            else:
+                _rank_txt = f"順位なし（{_min_g}打未満）"
+
+            _bv, _bym = _me["月あたり最高1半荘平均"], _me["最高1半荘平均の月"]
+            _wv, _wym = _me["月あたり最低1半荘平均"], _me["最低1半荘平均の月"]
+            _avg_rank = _me["平均着順"]
+            st.markdown(f"""
+            <table class="stats-table">
+                <thead><tr>
+                    <th>1半荘平均</th><th>打数</th>
+                    <th>月あたり最高<br>1半荘平均</th><th>月あたり最低<br>1半荘平均</th>
+                </tr></thead>
+                <tbody><tr>
+                    <td><span style="color:{_pc(_me['1半荘平均'])};font-weight:900;font-size:1.15rem;">{_fpt(_me['1半荘平均'])} pt</span><br>
+                        <span style="color:var(--text-muted);font-size:0.8rem;">{_rank_txt}</span></td>
+                    <td>{int(_me['打数']):,} 打</td>
+                    <td>{_bym if _bym else "−"}<br>
+                        <span style="color:{_pc(_bv)};font-weight:800;">{_fpt(_bv)}</span></td>
+                    <td>{_wym if _wym else "−"}<br>
+                        <span style="color:{_pc(_wv)};font-weight:800;">{_fpt(_wv)}</span></td>
+                </tr></tbody>
+            </table>
+            <table class="stats-table">
+                <thead><tr>
+                    <th>平均着順</th><th>トップ率</th><th>ラス回避率</th>
+                </tr></thead>
+                <tbody><tr>
+                    <td style="font-weight:800;">{"−" if pd.isna(_avg_rank) else f"{_avg_rank:.3f}"}</td>
+                    <td style="font-weight:800;">{_fpct(_me['トップ率'])}</td>
+                    <td style="font-weight:800;">{_fpct(_me['ラス回避率'])}</td>
+                </tr></tbody>
+            </table>
+            """, unsafe_allow_html=True)
+            st.caption(f"1半荘平均＝収支 ÷ 打数。打数と着順は、収支が登録されている月の対局だけで数えています。"
+                       f"月あたり最高・最低は、その月の打数が10打以上の月だけで比べます。"
+                       f"店内順位は収支が登録されている人のうち、{_min_g}打以上の人の中での順位です。")
+
         with st.expander("📈 月別収支の推移", expanded=False):
             _dg = _pp["rows"].copy()
+            _mg = _profit_months_with_games(_dg)[["年月", "打数", "1着", "2着", "3着", "月1半荘"]]
             _dg["累計"] = _dg["収支pt"].cumsum()
             if len(_dg) >= 2:
                 _base = alt.Chart(_dg).encode(x=alt.X("年月:N", title="年月", sort=None))
@@ -5677,10 +5739,31 @@ def page_personal():
                     gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
                 st.altair_chart(_ch, use_container_width=True)
                 st.caption("🟩 プラスの月 / 🟥 マイナスの月 / 🟤 累計の推移")
-            _show = _dg.copy()
+
+                _g1 = _mg.dropna(subset=["月1半荘"]).rename(columns={"月1半荘": "1半荘平均"})
+                if len(_g1) >= 2:
+                    _g1 = _g1.assign(**{"1半荘平均": _g1["1半荘平均"].round(1)})
+                    _ch2 = alt.Chart(_g1).mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
+                        x=alt.X("年月:N", title="年月", sort=None),
+                        y=alt.Y("1半荘平均:Q", title="月別 1半荘平均 (pt)"),
+                        color=alt.condition(alt.datum["1半荘平均"] >= 0,
+                                            alt.value("#24633f"), alt.value("#9a2f2f")),
+                        tooltip=["年月", "1半荘平均", "打数"]).properties(
+                        height=220).configure_view(strokeWidth=0, fill="#f1edec").configure_axis(
+                        gridColor="#e2dbd6", labelColor="#5a504a", titleColor="#5a504a")
+                    st.altair_chart(_ch2, use_container_width=True)
+                    st.caption("月ごとの1半荘平均（その月の収支 ÷ その月の打数）")
+            _show = _dg.merge(_mg, on="年月", how="left")
+            _n = _show["打数"].fillna(0).astype(int)
+            _show["打数"] = _n
+            _show["1半荘平均"] = _show["月1半荘"].map(lambda v: "−" if pd.isna(v) else f"{v:+,.1f}")
+            _show["平均着順"] = [
+                "−" if n == 0 else f"{(a + 2 * b + 3 * c) / n:.2f}"
+                for n, a, b, c in zip(_n, _show["1着"].fillna(0), _show["2着"].fillna(0), _show["3着"].fillna(0))
+            ]
             _show["収支pt"] = _show["収支pt"].map(lambda v: f"{int(v):+,}")
             _show["累計"] = _show["累計"].map(lambda v: f"{int(v):+,}")
-            st.dataframe(_show[["年月", "収支pt", "累計", "備考"]].iloc[::-1],
+            st.dataframe(_show[["年月", "収支pt", "打数", "1半荘平均", "平均着順", "累計", "備考"]].iloc[::-1],
                          hide_index=True, use_container_width=True)
 
     # === 追加分析: データから読み取れる情報 ===
@@ -7247,6 +7330,21 @@ def _monthly_ranks_by_name():
     return out.dropna().groupby(["名前", "年月"], as_index=False).sum()
 
 
+def _profit_months_with_games(d_profit):
+    """
+    収支データ (名前, 年月, 収支pt) に、同じ月の着順の回数と打数をくっつける。
+    同じ 名前×年月 が複数行あれば合計する。
+    Returns: DataFrame [名前, 年月, 収支pt, 1着, 2着, 3着, 打数, 月1半荘]
+    """
+    d = d_profit.groupby(["名前", "年月"], as_index=False)["収支pt"].sum()
+    d = d.merge(_monthly_ranks_by_name(), on=["名前", "年月"], how="left")
+    for c in ("1着", "2着", "3着"):
+        d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0).astype(int)
+    d["打数"] = d["1着"] + d["2着"] + d["3着"]
+    d["月1半荘"] = d["収支pt"] / d["打数"].where(d["打数"] > 0)
+    return d
+
+
 def compute_profit_per_game_stats(d_profit, min_month_games=10):
     """
     収支データ (期間で絞ったもの) を名前ごとに集計し、対局データの打数と合わせて1半荘平均などを出す。
@@ -7255,14 +7353,7 @@ def compute_profit_per_game_stats(d_profit, min_month_games=10):
         月あたり最高1半荘平均, 最高1半荘平均の月, 月あたり最低1半荘平均, 最低1半荘平均の月
     月あたり最高・最低は、その月の打数が min_month_games 以上の月だけで比べる (無ければ欠損)。
     """
-    d = d_profit.copy()
-    # 同じ 名前×年月 が複数行あれば合計する
-    d = d.groupby(["名前", "年月"], as_index=False)["収支pt"].sum()
-    d = d.merge(_monthly_ranks_by_name(), on=["名前", "年月"], how="left")
-    for c in ("1着", "2着", "3着"):
-        d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0).astype(int)
-    d["打数"] = d["1着"] + d["2着"] + d["3着"]
-    d["月1半荘"] = d["収支pt"] / d["打数"].where(d["打数"] > 0)
+    d = _profit_months_with_games(d_profit)
 
     rows = []
     for name, g in d.groupby("名前"):
@@ -7304,6 +7395,9 @@ def compute_profit_per_game_stats(d_profit, min_month_games=10):
     out["表示名"] = out["名前"].astype(str).str.replace(r'[（\(].*?[）\)]', '', regex=True)
     return out
 
+
+# 収支ランキングの「規定打数 (期間)」の初期値。個人成績の店内順位もこれを使う
+PROFIT_RANK_MIN_GAMES = 20
 
 # 打数が少ないと極端な値が出やすい項目。規定打数 (期間) に届いた人の中から1位を選ぶ
 PROFIT_MIN_GAMES_COLS = ("1半荘平均", "平均着順", "トップ率", "ラス回避率",
@@ -7418,7 +7512,7 @@ def page_profit_pt():
                     sort_key = st.selectbox("並び替え", list(sort_opts.keys()), key="pp_r_sort",
                                             format_func=lambda k: k)
                 with sc2:
-                    min_games = st.number_input("規定打数 (期間)", min_value=0, value=20, step=10,
+                    min_games = st.number_input("規定打数 (期間)", min_value=0, value=PROFIT_RANK_MIN_GAMES, step=10,
                                                 key="pp_r_min_games",
                                                 help="1半荘平均・平均着順・トップ率・ラス回避率で並べるとき、この打数未満の人は出しません。"
                                                      "この打数未満の人は、これらの項目で金色になりません")
