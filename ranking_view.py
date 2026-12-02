@@ -549,21 +549,11 @@ hr { border-color: var(--border) !important; }
 }
 
 /* ---------- ゲーム代の欄 ---------- */
-.fee-box {
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 0.7rem 1rem; margin-bottom: 0.6rem;
-}
-.fee-box-title { font-size: 0.92rem; margin-bottom: 0.35rem; color: var(--text-primary); }
-.fee-box-total { color: var(--brown); font-size: 1.3rem; font-family: var(--mono); }
 .fee-line {
     display: flex; justify-content: space-between; gap: 0.5rem;
     font-size: 0.86rem; padding: 0.2rem 0; border-bottom: 1px dotted var(--border); color: var(--text-primary);
 }
 .fee-line b { font-family: var(--mono); }
-.fee-rule { font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem; }
-/* 値引き (備考) */
-.fee-line.fee-disc, .fee-line.fee-disc * { color: #9a2f2f !important; }
-.paper-table .fee-disc { color: #9a2f2f; }
 .paper-table .memo-tag {
     display: block; font-size: 0.55rem; font-weight: 800; line-height: 1.2; color: #ffffff;
     background: #9a2f2f; border-radius: 3px; padding: 0 2px; margin: 1px auto 0; width: fit-content;
@@ -2171,8 +2161,6 @@ def page_input():
     # 保存後のリセット (ウィジェットを描く前でないと値を書き換えられないので、ここで行う)
     pending = ss.pop("input_pending_reset", None)
     if pending:
-        # 「日時を指定する」は1局ごと。付けたままだと次の局も同じ時刻で記録されてしまうので外す
-        ss["input_use_custom_dt"] = False
         if pending.get("seats"):
             _clear_seats(pending["table"])
 
@@ -2320,17 +2308,6 @@ def page_input():
             f'（{"・".join(f"{m} −{NOTE_DISCOUNTS[m]}" for m in MEMO_OPTIONS if m in memo_sel)}）</div>'),
             unsafe_allow_html=True)
 
-    # --- 日時 (通常は保存した時刻。後から付けるときだけ指定) ---
-    with st.expander("日時（後から付けるときだけ）"):
-        use_custom_dt = st.checkbox("日時を指定する", key="input_use_custom_dt")
-        col_dt, col_time = st.columns(2)
-        with col_dt:
-            input_date = st.date_input("日付", value=now_jst().date(), key="input_date",
-                                       disabled=not use_custom_dt)
-        with col_time:
-            input_time = st.time_input("時刻", value=now_jst().time().replace(second=0, microsecond=0),
-                                       key="input_time", disabled=not use_custom_dt)
-
     # --- 操作ボタン (画面の下に固定。CSS は .st-key-action_bar) ---
     games_here = tstat.get(table_no, {}).get("games", 0)
     saving = save_request if can_save else None
@@ -2358,10 +2335,7 @@ def page_input():
 
     # 保存する。終わったら (できなかったときも) 必ず st.rerun() して、ボタンの「保存中」を元に戻す
     if saving:
-        if use_custom_dt:
-            dt_str = f"{input_date.strftime('%Y-%m-%d')} {input_time.strftime('%H:%M:%S')}"
-        else:
-            dt_str = now_jst().strftime("%Y-%m-%d %H:%M:%S")
+        dt_str = now_jst().strftime("%Y-%m-%d %H:%M:%S")   # 日時は保存した時刻 (後から日時を付ける欄は 2026-12-03 にやめた)
 
         signature = (int(table_no), int(set_no), tuple(names_sel), tuple(ranks[s] for s in SEATS))
         last = ss.get("input_last_saved")
@@ -2623,11 +2597,6 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
                 st.rerun()
 
 
-FEE_RULE_TEXT = ("ゲーム代はトップ（1着）を取った人が払います。1回につき " + "・".join(
-    f"{TYPE_LABELS[t]} {GAME_FEE_TABLE[t]}枚" for t in TYPE_BUTTON_ORDER)
-    + "。備考があればその回は値引き（" + "・".join(f"{t} −{n}枚" for t, n in NOTE_DISCOUNTS.items()) + "）")
-
-
 def render_fee_collect_section(df_all, fees, table_no, today):
     """成績入力ページの「ゲーム代を集める」欄。まだ集めていない枚数を返す"""
     ss = st.session_state
@@ -2640,13 +2609,7 @@ def render_fee_collect_section(df_all, fees, table_no, today):
         info = calc_game_fee(df_open)
         open_total = info["total"]
         _step_label(f"{table_no}卓のゲーム代", "集めると着順表に区切りが入ります")
-        # 内訳は下の着順表のゲーム代の行 (A・B の表) で見られるので、ここは合計だけ
-        st.markdown(_html(f"""
-            <div class="fee-box">
-              <div class="fee-box-title">前回の集金から <b>{info["games"]}回</b>：ゲーム代 <b class="fee-box-total">{info["total"]}枚</b></div>
-              <div class="fee-rule">{FEE_RULE_TEXT}</div>
-            </div>
-        """), unsafe_allow_html=True)
+        # 枚数は下のボタンに、内訳は下の着順表のゲーム代の行 (A・B の表) に出るので、ここに囲みは出さない
 
         if ss.get("fee_confirm_table") == table_no:
             st.warning(f"{table_no}卓の {info['games']}回分、ゲーム代 {info['total']}枚 を集めて、着順表に区切りを入れます。よろしいですか？")
