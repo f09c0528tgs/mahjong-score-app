@@ -2614,19 +2614,8 @@ def render_fee_collect_section(df_all, fees, table_no, today):
         info = calc_game_fee(df_open)
         open_total = info["total"]
         _step_label(f"{table_no}卓のゲーム代", "集めると着順表に区切りが入ります")
-        lines = "".join(
-            f'<div class="fee-line"><span>{TYPE_LABELS[t]}のトップ</span>'
-            f'<span><b>{n}回</b> × {unit}枚 = <b>{sub}枚</b></span></div>'
-            for t, n, unit, sub in info["lines"]
-        )
-        lines += "".join(
-            f'<div class="fee-line fee-disc"><span>値引き（{t}）</span>'
-            f'<span><b>{n}回</b> × {unit}枚 = <b>−{sub}枚</b></span></div>'
-            for t, n, unit, sub in info["discounts"]
-        )
-        if info["unknown"]:
-            lines += (f'<div class="fee-line"><span>タイプ不明のトップ</span>'
-                      f'<span><b>{info["unknown"]}回</b>（0枚で計算）</span></div>')
+        # 締めの表と同じ A・B の2段の表 (Aスタッフゲームバックは1日の締めのものなので、ここには出さない)
+        lines = _ab_table_html(df_open, as_back=False)
         st.markdown(_html(f"""
             <div class="fee-box">
               <div class="fee-box-title">前回の集金から <b>{info["games"]}回</b>：ゲーム代 <b class="fee-box-total">{info["total"]}枚</b></div>
@@ -2778,14 +2767,15 @@ def _as_back(df_games, df_before=None):
     return sum(p[3] for p in people), people
 
 
-def _ab_table_html(df_games, df_before=None):
+def _ab_table_html(df_games, df_before=None, as_back=True):
     """
     A を上の段、B を下の段にした表 (客トップ・Sトップ・ゲーム代・ゲーム代バック)。左上の角に合計トップ数。
     ゲーム代バック = 値引き (２人飛ばし −2枚 など) の合計枚数。ゲーム代はバックを引いたあとの枚数。
     いちばん右に Aスタッフゲームバック (_as_back。A の段だけ。ゲーム代には影響しない)
     """
     ab = _ab_stats(df_games)
-    as_back, as_people = _as_back(df_games, df_before)
+    show_as = as_back
+    as_back, as_people = _as_back(df_games, df_before) if show_as else (0, [])
     rows = [("A", "A", ab["A"]), ("B", "B", ab["B"])]
     if ab["?"]["tops"]:
         rows.append(("?", "不明", ab["?"]))
@@ -2797,7 +2787,8 @@ def _ab_table_html(df_games, df_before=None):
         f'<tr class="ab-{"q" if k == "?" else k.lower()}"><th>{lbl}</th>'
         f'<td>{_n(g["guest"], "回")}</td><td>{_n(g["staff"], "回")}</td>'
         f'<td class="ab-fee">{_n(g["fee"], "枚")}</td><td class="ab-back">{_n(g["disc"], "枚")}</td>'
-        + (f'<td class="ab-back">{_n(as_back, "枚")}</td>' if k == "A" else '<td class="ab-na"></td>') + '</tr>'
+        + ((f'<td class="ab-back">{_n(as_back, "枚")}</td>' if k == "A" else '<td class="ab-na"></td>')
+           if show_as else "") + '</tr>'
         for k, lbl, g in rows)
     tops = sum(g["tops"] for _, _, g in rows)   # 合計トップ数は左上の角に出す (計の段は無し)
     disc = sum(g["disc"] for _, _, g in rows)
@@ -2814,8 +2805,9 @@ def _ab_table_html(df_games, df_before=None):
         note += ('<div class="ab-note ab-note-as">Aスタッフゲームバック（6回ごとに1枚）：'
                  + "・".join(f"{html_escape(n)} {f'{b}+{c}={b + c}' if b else c}回→{k}枚" for n, c, b, k in as_people)
                  + "</div>")
+    as_head = '<th class="ab-as-head">Aスタッフ<br>ゲーム<br>バック</th>' if show_as else ""
     return (f'<table class="ab-table"><thead><tr><th class="ab-corner">計<b>{tops}</b></th><th>客<br>トップ</th><th>S<br>トップ</th>'
-            f'<th>ゲーム代</th><th>ゲーム代<br>バック</th><th class="ab-as-head">Aスタッフ<br>ゲーム<br>バック</th></tr></thead><tbody>{body}</tbody></table>{note}')
+            f'<th>ゲーム代</th><th>ゲーム代<br>バック</th>{as_head}</tr></thead><tbody>{body}</tbody></table>{note}')
 
 
 def _close_fee_by_table_html(df_scope, fees_scope):
