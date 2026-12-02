@@ -5330,18 +5330,32 @@ def page_personal():
     last_avoid = (games - c3_cnt) / games * 100
     unique_days = len(played_dates)
 
+    # スマホで横にはみ出さないよう、3段に分ける
     stats_html = f"""
-    <table class="stats-table">
+    <table class="stats-table" style="margin-bottom:0.5rem;">
         <thead><tr>
-            <th>総回数</th><th>稼働日数</th><th>平均着順</th><th>トップ率</th><th>ラス回避率</th>
-            <th>🥇 1着</th><th>🥈 2着</th><th>🥉 3着</th>
+            <th>総回数</th><th>稼働日数</th><th>平均着順</th>
         </tr></thead>
         <tbody><tr>
             <td>{games} 回</td>
             <td>{unique_days} 日</td>
             <td style="color:var(--accent)">{avg:.3f}</td>
+        </tr></tbody>
+    </table>
+    <table class="stats-table" style="margin-bottom:0.5rem;">
+        <thead><tr>
+            <th>トップ率</th><th>ラス回避率</th>
+        </tr></thead>
+        <tbody><tr>
             <td style="color:var(--green)">{top_rate:.3f}%</td>
             <td style="color:var(--blue)">{last_avoid:.3f}%</td>
+        </tr></tbody>
+    </table>
+    <table class="stats-table">
+        <thead><tr>
+            <th>🥇 1着</th><th>🥈 2着</th><th>🥉 3着</th>
+        </tr></thead>
+        <tbody><tr>
             <td>{c1_cnt}<span class="stats-sub">{c1_cnt/games*100:.2f}%</span></td>
             <td>{c2_cnt}<span class="stats-sub">{c2_cnt/games*100:.2f}%</span></td>
             <td>{c3_cnt}<span class="stats-sub">{c3_cnt/games*100:.2f}%</span></td>
@@ -5465,20 +5479,26 @@ def page_personal():
     else:
         mood = "-"
 
+    # スマホで横にはみ出さないよう、3項目ずつの2段に分ける
     streak_html = f"""
-    <table class="stats-table" style="margin-top:0.5rem;">
+    <table class="stats-table" style="margin-top:0.5rem;margin-bottom:0.5rem;">
         <thead><tr>
-            <th>現在の調子</th>
-            <th>🔥 最長連勝</th><th>🛡️ 最長連続ラス回避</th><th>💀 最長連続ラス</th>
-            <th>🔁 連勝確率</th><th>☠️ 連続ラス率</th>
+            <th>現在の調子</th><th>🔥 最長連勝</th><th>🔁 連勝確率</th>
         </tr></thead>
         <tbody><tr>
             <td>{mood}</td>
             <td style="color:var(--accent);font-weight:800;">{max_win} 連勝</td>
-            <td style="color:var(--green);font-weight:800;">{max_lastavoid} 連続</td>
-            <td style="color:var(--red);font-weight:800;">{max_last} 連続</td>
             <td>{f'{top_after:.1f}%' if top_after is not None else '—'}
                 <span class="stats-sub">{f'{top_samples}回中' if top_after is not None else 'データ不足'}</span></td>
+        </tr></tbody>
+    </table>
+    <table class="stats-table">
+        <thead><tr>
+            <th>🛡️ 最長連続ラス回避</th><th>💀 最長連続ラス</th><th>☠️ 連続ラス率</th>
+        </tr></thead>
+        <tbody><tr>
+            <td style="color:var(--green);font-weight:800;">{max_lastavoid} 連続</td>
+            <td style="color:var(--red);font-weight:800;">{max_last} 連続</td>
             <td>{f'{last_after:.1f}%' if last_after is not None else '—'}
                 <span class="stats-sub">{f'{last_samples}回中' if last_after is not None else 'データ不足'}</span></td>
         </tr></tbody>
