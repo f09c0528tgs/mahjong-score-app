@@ -50,6 +50,11 @@
 - **重い集計は `@_memo_by_data` で結果を使い回している**（`get_all_member_names` / `load_ratings_effective` / `get_player_rating_history` / `get_player_top5_rankings` / `compute_ranking_points_all` / `compute_period_basic_stats`）。キーは「引数＋元データ（成績・メンバー・仮保存）の指紋（`_data_key()`）」なので、データが1件でも変われば計算し直しになる。全セッション共通で、返り値は複製して返す。
   - 付けてよいのは「成績・メンバー・仮保存だけから結果が決まり、画面に何も描かない」関数だけ。今日の日付・`session_state`・他のシートを見る関数や、`st.*` で描画する関数に付けると、古い結果が出たり表示が消えたりする。
   - 消すときは `<関数>.clear()`（全部の使い回しが消える）。
+- **一覧の表は `st.dataframe` ではなく `show_table()` を使う**（2026-12-02〜）。スマホの幅（約375px）で横にはみ出さないよう、小さめの文字・詰めた余白の HTML の表（`.fit-wrap` / `.fit-table`）にしている。
+  - 列が多い表は `split=[[...], [...]]` で複数の表に分ける（先頭 `key_cols` 列＝席・年月、順位と名前などを毎回付ける）。`height` を渡すと縦スクロール（見出し固定）。
+  - 「123 (45.6%)」の形の値は、数字の下に小さく割合を出して幅を詰める。数字の列は右寄せ、文字の列は左寄せ。
+  - 対戦ページの試合一覧は `_versus_game_list()` で「日時・卓・各席（着順の印＋名前）・備考」にまとめている。
+  - 自前の HTML の表（`.stats-table` など）も、スマホで6列を超えるならそれを段に分ける。収支ランキングの表（`.profit-rank`）だけは列が多いので、わざと横スクロールにしている。
 - **行のループは `df.iterrows()` ではなく `_rows(df)` を使う**（行は dict。`row["列名"]` / `row.get()` で読む）。iterrows は数千行で遅い。数値列だけの表では iterrows と同じ結果にするため自動で iterrows に戻る。
 - 「1行=1対局」を「1行=1人の1対局」（name / rank / date / dt / game_no / player_type / seat）に展開するのは `_build_score_records(df)`。ランキング系の集計はこれを使う。
 

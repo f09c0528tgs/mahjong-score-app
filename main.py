@@ -634,6 +634,34 @@ hide_style = """
     }
 
     /* ========== 統計テーブル ========== */
+    /* ========== はみ出さない表 (show_table) ========== */
+    .fit-wrap {
+        width: 100%;
+        margin: 0 0 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow-x: hidden;
+        background: var(--bg-card);
+    }
+    .fit-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; color: var(--text-primary); margin: 0 !important; }
+    .fit-table th {
+        background: var(--bg-card2);
+        color: var(--text-muted);
+        font-weight: 600;
+        font-size: 0.74rem;
+        padding: 6px 6px;
+        border-bottom: 1px solid var(--border);
+        text-align: center;
+        line-height: 1.25;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+    .fit-table td { padding: 6px 6px; border-bottom: 1px solid var(--border); line-height: 1.3; }
+    .fit-table tr:last-child td { border-bottom: none; }
+    .fit-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .fit-table td.txt { text-align: left; overflow-wrap: anywhere; min-width: 4.5em; }
+    .fit-table .fit-sub { display: block; font-size: 0.72rem; color: var(--text-muted); }
     .stats-table {
         border-collapse: collapse;
         width: 100%;
@@ -1748,6 +1776,11 @@ hide_style = """
         }
         .stats-table th { padding: 6px 8px; }
         .stats-table td { padding: 8px 8px; }
+        /* はみ出さない表 (show_table): 文字と余白をさらに詰める */
+        .fit-table { font-size: 0.76rem; }
+        .fit-table th { font-size: 0.66rem; padding: 5px 3px; }
+        .fit-table td { padding: 5px 4px; }
+        .fit-table .fit-sub { font-size: 0.64rem; }
 
         div[data-testid="stExpander"] summary { padding: 0.6rem 0.85rem !important; }
 
@@ -3634,6 +3667,70 @@ def _html(s):
     if not s:
         return ""
     return "".join(line.strip() for line in str(s).split("\n"))
+
+
+# ---------- スマホでもはみ出さない表 (st.dataframe の代わり) ----------
+_NUMLIKE_RE = re.compile(r'^[+\-−]?[\d,]+(\.\d+)?\s*(%|pt|回|戦|日|打|半荘|連勝|連続)?(\s*\(.*\))?$')
+_SUBPAREN_RE = re.compile(r'^(\S+)\s+\((.+)\)$')
+
+
+def _table_cell(v):
+    """表のマス1つ分の文字 (HTML)。'123 (45.6%)' は2行に分けて幅を詰める"""
+    if v is None or (isinstance(v, float) and pd.isna(v)) or v is pd.NaT:
+        return "−"
+    if isinstance(v, bool):
+        return "○" if v else ""
+    if isinstance(v, float):
+        if v.is_integer():
+            return str(int(v))
+        return f"{v:.3f}".rstrip("0").rstrip(".")
+    if isinstance(v, pd.Timestamp):
+        return v.strftime("%Y-%m-%d %H:%M") if (v.hour or v.minute) else v.strftime("%Y-%m-%d")
+    t = str(v)
+    m = _SUBPAREN_RE.match(t)
+    if m and _NUMLIKE_RE.match(m.group(1)):
+        return f'{html_escape(m.group(1))}<span class="fit-sub">({html_escape(m.group(2))})</span>'
+    return html_escape(t)
+
+
+def _is_num_col(series):
+    if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
+        return True
+    vals = [str(x).strip() for x in series.dropna().tolist() if str(x).strip() not in ("", "−", "-", "—")]
+    return bool(vals) and all(_NUMLIKE_RE.match(x) for x in vals)
+
+
+def _table_html(df):
+    num = {c: _is_num_col(df[c]) for c in df.columns}
+    head = "".join(f'<th>{html_escape(str(c))}</th>' for c in df.columns)
+    body = []
+    for row in df.itertuples(index=False, name=None):
+        tds = "".join(
+            f'<td class="{"num" if num[c] else "txt"}">{_table_cell(v)}</td>'
+            for c, v in zip(df.columns, row))
+        body.append(f"<tr>{tds}</tr>")
+    return f'<table class="fit-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
+
+
+def show_table(df, height=None, split=None, key_cols=1, **_ignored):
+    """
+    st.dataframe の代わりに使う表。文字を小さめ・余白を詰めにして、スマホの幅に収まるようにする。
+    split: 列が多い表を分けて出すとき、[["打数", "平均着順"], ["1着", "2着", "3着"]] のように列のグループを渡す。
+           それぞれの表の先頭には、元の表の先頭 key_cols 列 (席・年月、順位と名前など) を毎回付ける。
+    height: 指定すると、その高さ(px)を超える分は表の中で縦にスクロールする (見出しは固定)。
+    hide_index / use_container_width などの st.dataframe 用の引数は受け取って無視する。
+    """
+    if df is None or len(df) == 0:
+        st.caption("データがありません")
+        return
+    df = df.reset_index(drop=True)
+    parts = [df]
+    if split:
+        keys = list(df.columns[:key_cols])
+        parts = [df[keys + [c for c in grp if c in df.columns and c not in keys]] for grp in split]
+    style = f' style="max-height:{int(height)}px;overflow-y:auto;"' if height else ""
+    html = "".join(f'<div class="fit-wrap"{style}>{_table_html(p)}</div>' for p in parts)
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def assign_competition_rank(df, sort_col, ascending=False):
@@ -5563,7 +5660,7 @@ def page_personal():
                     "3着": f"{rs.count(3)} ({rs.count(3)/c*100:.2f}%)"
                 })
         if p_seat_rows:
-            st.dataframe(pd.DataFrame(p_seat_rows), hide_index=True, use_container_width=True)
+            show_table(pd.DataFrame(p_seat_rows), split=[["打数", "着席率", "平均着順", "トップ率", "ラス回避率"], ["1着", "2着", "3着"]])
 
     # 折りたたみでタイプ別成績 (A客/AS/B客/BS)
     with st.expander("🎯 ルール(タイプ)別成績", expanded=False):
@@ -5579,7 +5676,7 @@ def page_personal():
                     "1着": rs.count(1), "2着": rs.count(2), "3着": rs.count(3),
                 })
         if p_type_rows:
-            st.dataframe(pd.DataFrame(p_type_rows), hide_index=True, use_container_width=True)
+            show_table(pd.DataFrame(p_type_rows), split=[["打数", "平均着順", "トップ率", "ラス回避率"], ["1着", "2着", "3着"]])
         else:
             st.info("タイプ別データがありません")
 
@@ -5607,7 +5704,7 @@ def page_personal():
                 "3着": f"{r3} ({r3/g*100:.1f}%)",
             })
         if p_wd_rows:
-            st.dataframe(pd.DataFrame(p_wd_rows), hide_index=True, use_container_width=True)
+            show_table(pd.DataFrame(p_wd_rows), split=[["打数", "稼働日数", "平均着順", "トップ率", "ラス回避率"], ["1着", "2着", "3着"]])
             # 最も得意な曜日
             best_wd = min(
                 [(wd, sum(player_weekday_ranks[wd])/len(player_weekday_ranks[wd]))
@@ -5644,7 +5741,7 @@ def page_personal():
                     "3着": f"{r3} ({r3/g*100:.1f}%)",
                 })
             if month_rows:
-                st.dataframe(pd.DataFrame(month_rows), hide_index=True, use_container_width=True)
+                show_table(pd.DataFrame(month_rows), split=[["打数", "稼働日数", "平均着順", "トップ率", "ラス回避率"], ["1着", "2着", "3着"]])
 
     # === 収支 (登録があれば表示) ===
     _pp = get_player_profit_summary(selected_player)
@@ -5783,8 +5880,11 @@ def page_personal():
             ]
             _show["収支pt"] = _show["収支pt"].map(lambda v: f"{int(v):+,}")
             _show["累計"] = _show["累計"].map(lambda v: f"{int(v):+,}")
-            st.dataframe(_show[["年月", "収支pt", "打数", "1半荘平均", "平均着順", "累計", "備考"]].iloc[::-1],
-                         hide_index=True, use_container_width=True)
+            # 備考があるときだけ、備考は別の表に分けて出す (スマホで横にはみ出さないように)
+            _has_note = _show["備考"].fillna("").astype(str).str.strip().ne("").any()
+            show_table(_show[["年月", "収支pt", "打数", "1半荘平均", "平均着順", "累計"]
+                             + (["備考"] if _has_note else [])].iloc[::-1],
+                       split=[["収支pt", "打数", "1半荘平均", "平均着順", "累計"], ["備考"]] if _has_note else None)
 
     # === 追加分析: データから読み取れる情報 ===
     st.divider()
@@ -5865,7 +5965,7 @@ def page_personal():
                     "平均着順": f"{sum(rs)/c:.3f}",
                     "トップ率": f"{rs.count(1)/c*100:.2f}%",
                 })
-            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            show_table(pd.DataFrame(rows), hide_index=True, use_container_width=True)
 
         st.markdown(f"""
         <div style="margin-top:0.6rem;">
@@ -6003,7 +6103,7 @@ def page_personal():
     # 稼働日リスト
     section_title("📅", "稼働日")
     date_list = sorted(list(played_dates), reverse=True)
-    st.dataframe(pd.DataFrame(date_list, columns=["日付"]), hide_index=True, use_container_width=True, height=300)
+    show_table(pd.DataFrame(date_list, columns=["日付"]), hide_index=True, use_container_width=True, height=300)
 
     if compatibility:
         st.divider()
@@ -6013,13 +6113,13 @@ def page_personal():
         c_freq, c_good, c_bad = st.columns(3)
         with c_freq:
             st.markdown("**👬 同卓回数**")
-            st.dataframe(df_comp.sort_values("同卓回数", ascending=False).head(5).reset_index(drop=True)[["名前", "同卓回数"]], hide_index=True, use_container_width=True)
+            show_table(df_comp.sort_values("同卓回数", ascending=False).head(5).reset_index(drop=True)[["名前", "同卓回数"]], hide_index=True, use_container_width=True)
         with c_good:
             st.markdown("**💖 相性が良い**")
-            st.dataframe(df_comp.sort_values("相性スコア", ascending=False).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
+            show_table(df_comp.sort_values("相性スコア", ascending=False).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
         with c_bad:
             st.markdown("**💀 相性が悪い**")
-            st.dataframe(df_comp.sort_values("相性スコア", ascending=True).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
+            show_table(df_comp.sort_values("相性スコア", ascending=True).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
 
     st.divider()
     with st.expander("🀄 個人記録の更新", expanded=False):
@@ -6316,7 +6416,7 @@ def _page_shop_analytics(df):
         g = g.rename(columns={"ym": "年月"})
         g = g[["年月", "半荘数", "稼働日数", "1日平均", "参加者数"]].sort_values("年月")
         _bar_chart(g, "年月", "半荘数", "年月", "半荘数")
-        st.dataframe(g.sort_values("年月", ascending=False), hide_index=True, use_container_width=True)
+        show_table(g.sort_values("年月", ascending=False), hide_index=True, use_container_width=True)
 
     # ---------- 時間帯別 ----------
     with tabs[1]:
@@ -6351,7 +6451,7 @@ def _page_shop_analytics(df):
                         ({night_n/tot*100:.1f}%)</span>
                 </div>
                 """, unsafe_allow_html=True)
-            st.dataframe(
+            show_table(
                 agg[["時間帯", "半荘数", "平均着順"]].assign(
                     平均着順=lambda x: x["平均着順"].map('{:.3f}'.format)),
                 hide_index=True, use_container_width=True)
@@ -6374,7 +6474,7 @@ def _page_shop_analytics(df):
             agg["曜日"] = agg["weekday"].map(lambda i: wn[i])
             agg = agg.sort_values("weekday")
             _bar_chart(agg[["曜日", "半荘数"]], "曜日", "半荘数", "曜日", "半荘数", color="#24633f")
-            st.dataframe(agg[["曜日", "半荘数", "稼働日数", "1日平均", "参加者数"]],
+            show_table(agg[["曜日", "半荘数", "稼働日数", "1日平均", "参加者数"]],
                          hide_index=True, use_container_width=True)
             best = agg.loc[agg["1日平均"].idxmax()]
             st.caption(f"💡 1日あたりの半荘数が最も多い曜日: **{best['曜日']}曜日** ({best['1日平均']}半荘/日)")
@@ -6393,7 +6493,7 @@ def _page_shop_analytics(df):
             agg["比率"] = (agg["打数"] / total * 100).round(2)
             agg = agg.sort_values("打数", ascending=False)
             _bar_chart(agg[["タイプ", "打数"]], "タイプ", "打数", "タイプ", "打数", color="#8f4718")
-            st.dataframe(
+            show_table(
                 agg[["タイプ", "打数", "比率", "人数", "平均着順"]].assign(
                     比率=lambda x: x["比率"].map('{:.2f}%'.format),
                     平均着順=lambda x: x["平均着順"].map('{:.3f}'.format)),
@@ -6410,7 +6510,7 @@ def _page_shop_analytics(df):
         agg["トップ率"] = (agg["トップ数"] / agg["打数"] * 100).round(2)
         agg["ラス率"] = (agg["ラス数"] / agg["打数"] * 100).round(2)
         agg["席"] = agg["席"] + "席"
-        st.dataframe(
+        show_table(
             agg[["席", "打数", "平均着順", "トップ率", "ラス率"]].assign(
                 平均着順=lambda x: x["平均着順"].map('{:.4f}'.format),
                 トップ率=lambda x: x["トップ率"].map('{:.2f}%'.format),
@@ -6432,7 +6532,7 @@ def _page_shop_analytics(df):
             agg = agg.sort_values("半荘数", ascending=False)
             agg["卓番"] = agg["卓番"].astype(int).astype(str) + "卓"
             _bar_chart(agg[["卓番", "半荘数"]], "卓番", "半荘数", "卓", "半荘数", color="#6e4290")
-            st.dataframe(agg, hide_index=True, use_container_width=True)
+            show_table(agg, hide_index=True, use_container_width=True)
         else:
             st.info("卓情報がありません")
 
@@ -6446,7 +6546,7 @@ def _page_shop_analytics(df):
         agg["1日平均打数"] = (agg["打数"] / agg["来店日数"]).round(1)
         agg = agg.sort_values("打数", ascending=False).head(30).reset_index(drop=True)
         agg.insert(0, "順位", agg.index + 1)
-        st.dataframe(
+        show_table(
             agg[["順位", "名前", "打数", "来店日数", "1日平均打数", "平均着順"]].assign(
                 平均着順=lambda x: x["平均着順"].map('{:.3f}'.format)),
             hide_index=True, use_container_width=True)
@@ -6464,7 +6564,7 @@ def _page_shop_analytics(df):
         agg["曜日"] = agg["論理日付"].apply(lambda x: wn[x.weekday()] if pd.notna(x) else "")
         agg.insert(0, "順位", agg.index + 1)
         agg["日付"] = agg["論理日付"].astype(str)
-        st.dataframe(agg[["順位", "日付", "曜日", "半荘数", "参加者数"]],
+        show_table(agg[["順位", "日付", "曜日", "半荘数", "参加者数"]],
                      hide_index=True, use_container_width=True)
 
 
@@ -6491,6 +6591,32 @@ def page_versus3():
         st.info("データがありません")
         return
     _page_history_versus_3(df)
+
+def _versus_game_list(df_vs):
+    """
+    対戦データの「同卓した試合一覧」用の表。スマホに収まるよう、
+    日時は2行、各席は「着順の印 + 名前」を1マスにまとめる。
+    """
+    d = df_vs.sort_values("日時Obj", ascending=False)
+    medal = {1: "🥇", 2: "🥈", 3: "🥉"}
+
+    def _seat(name, rank):
+        r = pd.to_numeric(rank, errors="coerce")
+        mark = medal.get(int(r), "") if pd.notna(r) else ""
+        return f"{mark}{name}"
+
+    out = pd.DataFrame({
+        "日時": d["日時Obj"].dt.strftime("%y/%m/%d %H:%M"),
+        "卓": d["TableNo"].astype(str),
+        "A席": [_seat(n, r) for n, r in zip(d["Aさん"], d["A着順"])],
+        "B席": [_seat(n, r) for n, r in zip(d["Bさん"], d["B着順"])],
+        "C席": [_seat(n, r) for n, r in zip(d["Cさん"], d["C着順"])],
+    })
+    notes = d["備考"].fillna("").astype(str).str.strip()
+    if notes.ne("").any():
+        out["備考"] = notes.values
+    return out
+
 
 def _page_history_versus_2(df):
     """2人を選択して、その2人が同卓した試合データを表示"""
@@ -6593,7 +6719,7 @@ def _page_history_versus_2(df):
     s2 = calc_stats(p2_ranks, p2)
     if s1: rows.append(s1)
     if s2: rows.append(s2)
-    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    show_table(pd.DataFrame(rows), hide_index=True, use_container_width=True)
 
     # 直接対決マトリックス
     section_title("⚔️", "直接対決の内訳")
@@ -6640,11 +6766,7 @@ def _page_history_versus_2(df):
     # 試合一覧
     st.divider()
     section_title("📋", "同卓した試合一覧")
-    df_show = df_vs.sort_values("日時Obj", ascending=False).copy()
-    df_show["日付"] = df_show["日時Obj"].dt.strftime("%Y-%m-%d %H:%M")
-    df_show = df_show[["日付", "TableNo", "SetNo", "Aさん", "A着順", "Bさん", "B着順", "Cさん", "C着順", "備考"]]
-    df_show = df_show.rename(columns={"TableNo": "卓", "SetNo": "セット"})
-    st.dataframe(df_show, hide_index=True, use_container_width=True, height=400)
+    show_table(_versus_game_list(df_vs), height=400)
 
 def _page_history_versus_3(df):
     """3人を選択して、その3人が同卓した試合データを表示"""
@@ -6732,7 +6854,7 @@ def _page_history_versus_3(df):
             "ラス回避率": f"{(c-r3_cnt)/c*100:.2f}%",
         })
     if rows:
-        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+        show_table(pd.DataFrame(rows), hide_index=True, use_container_width=True)
 
     # 着順パターン分布
     section_title("🎯", "着順パターン")
@@ -6766,16 +6888,12 @@ def _page_history_versus_3(df):
                 "回数": cnt,
                 "割合": f"{cnt/total*100:.1f}%",
             })
-    st.dataframe(pd.DataFrame(pattern_rows), hide_index=True, use_container_width=True)
+    show_table(pd.DataFrame(pattern_rows), hide_index=True, use_container_width=True)
 
     # 試合一覧
     st.divider()
     section_title("📋", "同卓した試合一覧")
-    df_show = df_vs.sort_values("日時Obj", ascending=False).copy()
-    df_show["日付"] = df_show["日時Obj"].dt.strftime("%Y-%m-%d %H:%M")
-    df_show = df_show[["日付", "TableNo", "SetNo", "Aさん", "A着順", "Bさん", "B着順", "Cさん", "C着順", "備考"]]
-    df_show = df_show.rename(columns={"TableNo": "卓", "SetNo": "セット"})
-    st.dataframe(df_show, hide_index=True, use_container_width=True, height=400)
+    show_table(_versus_game_list(df_vs), height=400)
 
 
 def _page_history_overview(df):
@@ -6921,7 +7039,7 @@ def _page_history_overview(df):
                 else:
                     win_rates.append("-")
             df_pattern["勝率"] = win_rates
-            st.dataframe(df_pattern, hide_index=True, use_container_width=True)
+            show_table(df_pattern, hide_index=True, use_container_width=True)
 
             if type_data:
                 st.markdown("##### 📊 タイプ別成績")
@@ -6937,7 +7055,7 @@ def _page_history_overview(df):
                 type_order = {"A客": 0, "B客": 1, "AS": 2, "BS": 3}
                 stats_by_type["order"] = stats_by_type["Type"].map(lambda x: type_order.get(x, 99))
                 stats_by_type = stats_by_type.sort_values("order").drop("order", axis=1)
-                st.dataframe(
+                show_table(
                     stats_by_type.rename(columns={"Type": "タイプ", "games": "打数", "avg": "平均着順"})[["タイプ", "打数", "平均着順", "1着", "2着", "3着"]],
                     hide_index=True, use_container_width=True
                 )
@@ -6956,7 +7074,7 @@ def _page_history_overview(df):
                     })
             if seat_rows:
                 st.markdown("##### 🪑 席別成績")
-                st.dataframe(pd.DataFrame(seat_rows), hide_index=True, use_container_width=True)
+                show_table(pd.DataFrame(seat_rows), hide_index=True, use_container_width=True)
 
     st.divider()
 
@@ -7071,7 +7189,7 @@ def _page_history_overview(df):
             else:
                 win_rates.append("-")
         df_pattern["勝率"] = win_rates
-        st.dataframe(df_pattern, hide_index=True, use_container_width=True)
+        show_table(df_pattern, hide_index=True, use_container_width=True)
     st.divider()
 
     if active_player != "(指定なし)":
@@ -7150,7 +7268,7 @@ def _page_history_overview(df):
                             "3着": f"{rs.count(3)} ({rs.count(3)/c*100:.2f}%)"
                         })
                 if p_seat_rows:
-                    st.dataframe(pd.DataFrame(p_seat_rows), hide_index=True, use_container_width=True)
+                    show_table(pd.DataFrame(p_seat_rows), hide_index=True, use_container_width=True)
 
             st.divider()
             c_graph, c_dates = st.columns([2, 1])
@@ -7192,7 +7310,7 @@ def _page_history_overview(df):
             with c_dates:
                 section_title("📅", "稼働日")
                 date_list = sorted(list(played_dates), reverse=True)
-                st.dataframe(pd.DataFrame(date_list, columns=["日付"]), hide_index=True, use_container_width=True, height=300)
+                show_table(pd.DataFrame(date_list, columns=["日付"]), hide_index=True, use_container_width=True, height=300)
 
         if compatibility:
             st.divider()
@@ -7202,13 +7320,13 @@ def _page_history_overview(df):
             c_freq, c_good, c_bad = st.columns(3)
             with c_freq:
                 st.markdown("**👬 同卓回数**")
-                st.dataframe(df_comp.sort_values("同卓回数", ascending=False).head(5).reset_index(drop=True)[["名前", "同卓回数"]], hide_index=True, use_container_width=True)
+                show_table(df_comp.sort_values("同卓回数", ascending=False).head(5).reset_index(drop=True)[["名前", "同卓回数"]], hide_index=True, use_container_width=True)
             with c_good:
                 st.markdown("**💖 相性が良い**")
-                st.dataframe(df_comp.sort_values("相性スコア", ascending=False).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
+                show_table(df_comp.sort_values("相性スコア", ascending=False).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
             with c_bad:
                 st.markdown("**💀 相性が悪い**")
-                st.dataframe(df_comp.sort_values("相性スコア", ascending=True).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
+                show_table(df_comp.sort_values("相性スコア", ascending=True).head(5).reset_index(drop=True)[["名前", "相性スコア"]], hide_index=True, use_container_width=True)
 
         st.divider()
         with st.expander("🀄 個人記録の更新", expanded=False):
@@ -7475,7 +7593,7 @@ def page_profit_pt():
 
                 show = d.sort_values(["年月", "名前"], ascending=[False, True]).reset_index(drop=True)
                 show["収支pt"] = show["収支pt"].map(lambda v: f"{int(v):+,}")
-                st.dataframe(show, hide_index=True, use_container_width=True)
+                show_table(show, hide_index=True, use_container_width=True)
 
                 # 個人を選んでいる場合は推移グラフ
                 if f_name != "すべて" and len(d) >= 2:
@@ -7915,7 +8033,7 @@ def render_score_sheet(df_day):
                 for c in df_pc.columns:
                     if c != "名前":
                         df_pc[c] = df_pc[c].astype(int)
-                st.dataframe(df_pc, hide_index=True, use_container_width=True)
+                show_table(df_pc, hide_index=True, use_container_width=True)
                 st.caption(
                     f"この卓の総枚数: **{total_pieces}枚** (全{len(df_tbl)}半荘)　"
                     "／　料金: A客3枚・B客4枚・AS1枚・BS1枚 (トップを取った人が支払い)")
@@ -8156,7 +8274,7 @@ def _render_monthly_stats():
                 if date_col in res.columns:
                     display_dict["達成期間"] = res[date_col]
                 display_df = pd.DataFrame(display_dict)
-                st.dataframe(display_df, hide_index=True, use_container_width=True)
+                show_table(display_df, hide_index=True, use_container_width=True)
 
     def show_month_type_rank(col_avg, col_games, fmt, min_type_games=5):
         """タイプ別・席別の平均着順ランキング"""
@@ -8181,7 +8299,7 @@ def _render_monthly_stats():
                     "平均着順": res[col_avg].map(fmt),
                     "打数": res[col_games].astype(int),
                 })
-                st.dataframe(display_df, hide_index=True, use_container_width=True)
+                show_table(display_df, hide_index=True, use_container_width=True)
 
     # ランキングタブと同じ項目群 (レーティング・段位は通算指標なので月間では除外)
     tabs = st.tabs([
@@ -8645,7 +8763,7 @@ def page_ranking():
                         if date_col in res.columns:
                             cols.append(date_col)
                             rmap[date_col] = "達成期間"
-                    st.dataframe(res[cols].rename(columns=rmap), hide_index=True, use_container_width=True)
+                    show_table(res[cols].rename(columns=rmap), hide_index=True, use_container_width=True)
                 else:
                     st.info("データなし")
 
@@ -9080,7 +9198,8 @@ def page_ranking():
                         "最高月": res["最高月"].map(lambda v: f"{int(v):+,}"),
                         "最低月": res["最低月"].map(lambda v: f"{int(v):+,}"),
                     })
-                    st.dataframe(disp, hide_index=True, use_container_width=True)
+                    show_table(disp, key_cols=2,
+                               split=[["通算収支", "月平均", "1半荘あたり"], ["打数", "月数", "最高月", "最低月"]])
                     st.caption(f"💡 **{pp_sort}** の大きい順に並べています。単位はすべて pt。")
 
                 # 打数が取れなかった人の注意喚起
@@ -9146,7 +9265,7 @@ def page_ranking():
                                     f"平均着順({type_key})": res[col_avg].map('{:.3f}'.format),
                                     f"{type_key}打数": res[col_games].astype(int),
                                 })
-                                st.dataframe(display_df, hide_index=True, use_container_width=True)
+                                show_table(display_df, hide_index=True, use_container_width=True)
                             else:
                                 st.info(f"「{type_key}」で{min_type_games}戦以上のプレイヤーがいません")
                         else:
@@ -9185,7 +9304,7 @@ def page_ranking():
                                     f"平均着順({seat_key}席)": res[col_avg].map('{:.3f}'.format),
                                     f"{seat_key}席打数": res[col_games].astype(int),
                                 })
-                                st.dataframe(display_df, hide_index=True, use_container_width=True)
+                                show_table(display_df, hide_index=True, use_container_width=True)
                             else:
                                 st.info(f"「{seat_key}席」で{min_seat_games}戦以上のプレイヤーがいません")
                         else:
@@ -9258,7 +9377,7 @@ def page_ranking():
                         if samples_col != "five_win_samples":
                             display_dict["打数"] = res["games"].astype(int)
                         display_df = pd.DataFrame(display_dict)
-                        st.dataframe(display_df, hide_index=True, use_container_width=True)
+                        show_table(display_df, hide_index=True, use_container_width=True)
                     else:
                         st.info(f"{empty_label}が{min_samples}以上のプレイヤーがいません")
                 else:
@@ -9396,7 +9515,7 @@ def page_ranking():
                         if col == "最大飜数":
                             for extra in ["最大飜数詳細", "最大飜数記録日"]:
                                 if extra in res.columns: cols.append(extra)
-                        st.dataframe(res[cols], hide_index=True, use_container_width=True)
+                        show_table(res[cols], hide_index=True, use_container_width=True)
                     else: st.info("データなし")
                 else: st.info("データなし")
 
