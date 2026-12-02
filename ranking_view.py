@@ -526,15 +526,20 @@ hr { border-color: var(--border) !important; }
 .paper-table .fee-detail { font-size: 0.74rem; color: #46382a; line-height: 1.45; margin-top: 4px; clear: both; }
 /* ゲーム代の行の中の A・B の表: 着順表 (.paper-table) の枠線・背景を引き継がないようにする */
 .paper-table .fee-row .ab-table td, .paper-table .fee-row .ab-table th {
-    border: 1px solid var(--border); background-color: var(--key); padding: 0.25rem 0.3rem; line-height: 1.3;
+    border: 1px solid var(--border); background-color: var(--key); padding: 2px 4px; line-height: 1.2;
 }
 .paper-table .fee-row .ab-table td { text-align: right; }
-.paper-table .fee-row .ab-table thead th { background: var(--bg-card); text-align: center; padding: 0.2rem 0.1rem; }
-.paper-table .fee-row .ab-table tbody th { text-align: center; }
+.paper-table .fee-row .ab-table thead th { background: var(--bg-card); text-align: center; padding: 1px; font-size: 0.62rem; line-height: 1.1; }
+.paper-table .fee-row .ab-table thead th:first-child { width: 2.2em; }
+.paper-table .fee-row .ab-table thead th.ab-corner b { font-size: 0.85rem; display: inline; margin-left: 2px; }
+.paper-table .fee-row .ab-table tbody th { text-align: center; font-size: 0.8rem; }
+.paper-table .fee-row .ab-table td small { font-size: 0.56rem; }
+.paper-table .fee-row .ab-table .ab-zero { font-size: 0.75rem; }
+.paper-table .fee-row .ab-note { font-size: 0.64rem; margin-top: 2px; line-height: 1.3; }
 .paper-table .fee-row .ab-table tr.ab-a th { background: #f6e1dd; }
 .paper-table .fee-row .ab-table tr.ab-b th { background: #dfe8f3; }
 .paper-table .fee-row .ab-table tr.ab-q th { background: var(--bg-card); }
-.paper-table .fee-row .ab-table td b { font-size: 1.05rem; }
+.paper-table .fee-row .ab-table td b { font-size: 0.9rem; }
 
 .paper-title {
     font-weight: 800; font-size: 0.9rem; color: #1d2320;
@@ -1513,7 +1518,7 @@ def _fee_row_html(info, cut, df_sec):
         status = f'<span class="fee-status done">✅ 集金済 {hhmm}</span>'
     else:
         status = '<span class="fee-status open">⏳ 未集金（ここまでの分）</span>'
-    detail = _ab_table_html(df_sec, as_back=False)
+    detail = _ab_table_html(df_sec, as_back=False, compact=True)
     return (
         '<tr class="fee-row"><td colspan="4">'
         f'<div class="fee-head">💰 ゲーム代 <b class="fee-total">{info["total"]}枚</b>'
@@ -2471,7 +2476,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
     if ss.get(pick_key) is not None and ss[pick_key] not in rows:
         ss[pick_key] = None   # 消した回など
 
-    # 回の一覧 (新しい順)。行を左にスワイプ (またはタップ) すると「直す」「消す」が出る。
+    # 回の一覧 (古い順。1回目が上)。行を左にスワイプ (またはタップ) すると「直す」「消す」が出る。
     # pick_key はウィジェットのキーではない普通の値なので、いつ書き換えてもよい
     list_key = f"swipe_{table_no}"
 
@@ -2490,7 +2495,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
             ss.pop("fix_del_confirm", None)
 
     items = []
-    for g in sorted(rows, key=lambda g: -rows[g]["_no"]):
+    for g in sorted(rows, key=lambda g: rows[g]["_no"]):
         r = rows[g]
         order = sorted(SEATS, key=lambda s: _int_rank(r.get(f"{s}着順")) or 9)
         t = r.get("日時Obj")
@@ -2786,7 +2791,7 @@ def _as_back(df_games, df_before=None):
     return sum(p[3] for p in people), people
 
 
-def _ab_table_html(df_games, df_before=None, as_back=True):
+def _ab_table_html(df_games, df_before=None, as_back=True, compact=False):
     """
     A を上の段、B を下の段にした表 (客トップ・Sトップ・ゲーム代・ゲーム代バック)。左上の角に合計トップ数。
     ゲーム代バック = 値引き (２人飛ばし −2枚 など) の合計枚数。ゲーム代はバックを引いたあとの枚数。
@@ -2817,9 +2822,9 @@ def _ab_table_html(df_games, df_before=None, as_back=True):
         for v in df_games.get("備考", pd.Series(dtype=str)):
             for t in note_tags(v):
                 tags[t] = tags.get(t, 0) + 1
-        note = ('<div class="ab-note">バックの内訳：'
+        note = ('<div class="ab-note">' + ("バック：" if compact else "バックの内訳：")
                 + "・".join(f"{t} {n}回 {NOTE_DISCOUNTS[t] * n}枚" for t, n in tags.items())
-                + "（ゲーム代はバックを引いたあとの枚数）</div>")
+                + ("" if compact else "（ゲーム代はバックを引いたあとの枚数）") + "</div>")
     if as_people:
         note += ('<div class="ab-note ab-note-as">Aスタッフゲームバック（6回ごとに1枚）：'
                  + "・".join(f"{html_escape(n)} {f'{b}+{c}={b + c}' if b else c}回→{k}枚" for n, c, b, k in as_people)
