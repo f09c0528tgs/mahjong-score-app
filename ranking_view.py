@@ -626,6 +626,10 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
 .cdlg-lead { font-size: 0.95rem; margin-bottom: 0.6rem; color: var(--text-primary); }
 .cdlg-grid { display: grid; grid-template-columns: 1fr; gap: 0 12px; align-items: start; }
 @media (min-width: 700px) { .cdlg-grid { grid-template-columns: 1fr 1fr; } }
+/* 「中間締めまで」「中間締めのあと」は同じ高さ (縦に並ぶスマホでも、行の高さを 1fr でそろえる) */
+.cdlg-pair { display: grid; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 0.6rem 12px; margin-bottom: 0.6rem; }
+.cdlg-pair > .close-card { margin-bottom: 0; }
+@media (min-width: 700px) { .cdlg-pair { grid-template-columns: 1fr 1fr; } }
 .cdlg-sub { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-top: 0.6rem; }
 .cdlg-open { color: #8a3c13; }
 /* A を上の段、B を下の段にした表 (お店の締めの表と同じ形) */
@@ -2853,13 +2857,18 @@ def _close_dialog(df_day, target_date, kind, confirm, mid_no, day_no, closed_at,
     else:
         lead = f"{when} {closed_at} の{kind}までの <b>{len(df_scope)}回</b> です。"
     # お店の締めの表と同じく、A (A客・Aスタッフ) を上の段、B (B客・Bスタッフ) を下の段に
-    blocks = "".join(
+    cards = [
         f'<div class="close-card"><div class="close-head">'
         f'<span class="close-title">{lbl}</span><span class="close-status">全卓 {len(d)}回</span></div>'
         f'{_ab_table_html(d, before)}{_close_fee_by_table_html(df_scope, fees_scope) if i == 0 else ""}</div>'
-        for i, (lbl, d, before) in enumerate(parts))
-    st.markdown(_html(f'<div class="cdlg-lead">{lead}</div><div class="cdlg-grid">{blocks}</div>'),
-                unsafe_allow_html=True)
+        for i, (lbl, d, before) in enumerate(parts)]
+    if len(cards) == 3:
+        # 「1日合計」を上に横いっぱいで出し、その下に「中間締めまで」「中間締めのあと」を同じ高さで並べる
+        # (.cdlg-pair。iPad・PC は横に2つ、スマホは縦に2つ。どちらも高さをそろえる)
+        body = f'{cards[0]}<div class="cdlg-pair">{cards[1]}{cards[2]}</div>'
+    else:
+        body = f'<div class="cdlg-grid">{"".join(cards)}</div>'
+    st.markdown(_html(f'<div class="cdlg-lead">{lead}</div>{body}'), unsafe_allow_html=True)
     _step_label("着順表", "回の番号の下は記録した時刻")
     if df_scope.empty:
         st.info("この時点までの対局はありません。")
