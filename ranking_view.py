@@ -196,14 +196,26 @@ button[data-testid="stBaseButton-pillsActive"] * { color: #ffffff !important; }
 
 /* 着順の欄: 枠で囲んだカード。席ごとに線で区切り、席と名前を太く */
 .st-key-rank_area {
-    background: #fbfbf7; border: 2px solid #9fb5a8; border-radius: 14px;
-    padding: 0.55rem 0.75rem 0.8rem; gap: 0 !important; margin: 0.3rem 0 0.4rem;
+    background: #e4efe7; border: 3px solid #1f4d3a; border-radius: 16px;
+    box-shadow: 0 4px 0 #0f2a1f;
+    padding: 0.7rem 0.9rem 0.9rem; gap: 0 !important; margin: 0.4rem 0 0.8rem;
 }
-.st-key-rank_area .step-label { margin: 0 0 0.2rem; }
-.st-key-rank_area .step-label b { font-size: 1rem; color: #1f4d3a; }
+.st-key-rank_area .step-label { margin: 0 0 0.25rem; align-items: center; }
+.st-key-rank_area .step-label b {
+    font-size: 0.95rem; color: #ffffff; background: #1f4d3a; padding: 0.1rem 0.7rem; border-radius: 999px;
+    white-space: nowrap; flex-shrink: 0;
+}
+.st-key-rank_area .step-label { gap: 0.5rem; }
+.st-key-rank_area .step-label span { color: #2f4a3c; text-align: right; }
 .st-key-rank_area .stElementContainer:has(.stButtonGroup) {
-    border-top: 1px solid #dde3dd; padding-top: 0.45rem; margin-top: 0.45rem;
+    border-top: 1px solid #b9cdbf; padding-top: 0.5rem; margin-top: 0.5rem; width: 100% !important;
 }
+/* 3つの着順キーは同じ幅で、枠の左右いっぱいに (左に寄らないように) */
+.st-key-rank_area .stButtonGroup { width: 100% !important; max-width: none !important; }
+.st-key-rank_area .stButtonGroup div:has(> button) {
+    display: flex !important; flex: 1 1 100% !important; width: 100% !important; max-width: none !important; flex-wrap: nowrap !important;
+}
+.st-key-rank_area .stButtonGroup button { flex: 1 1 0 !important; min-width: 0 !important; }
 .st-key-rank_area [data-testid="stWidgetLabel"] p {
     font-size: 0.95rem !important; font-weight: 800 !important; color: #1d2320 !important;
 }
@@ -2203,7 +2215,7 @@ def page_input():
     with st.container(key="table_pick_area"):
         picked_table = st.segmented_control(
             "入力する卓", options, default=int(ss["cur_table"]), format_func=_table_label,
-            key="table_pick", label_visibility="collapsed",
+            key="table_pick", label_visibility="collapsed", width="stretch",
         )
     table_no = int(picked_table) if picked_table is not None else int(ss["cur_table"])
     ss["cur_table"] = table_no
@@ -2253,7 +2265,7 @@ def page_input():
                 f"{seat}席のタイプ", TYPE_BUTTON_ORDER,
                 default=None if tkey in ss else auto_type,
                 format_func=lambda t: TYPE_LABELS[t],
-                key=tkey, label_visibility="collapsed",
+                key=tkey, label_visibility="collapsed", width="stretch",
             )
             sel_type = picked or auto_type
             if sel_type != auto_type:
@@ -2298,7 +2310,7 @@ def page_input():
                 val = st.segmented_control(
                     f"{SEAT_LABELS[seat]}　{seat_info[seat]['name']}", [1, 2, 3],
                     format_func=lambda r: f"{r}着", key=_rank_key(mkey, seat),
-                    on_change=_on_rank_change, args=(mkey, seat),
+                    on_change=_on_rank_change, args=(mkey, seat), width="stretch",
                 )
                 if val is not None:
                     ranks[seat] = int(val)
@@ -2528,12 +2540,12 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
                     taken={ss[f"fix_{gno}_name_{x}"]: SEAT_LABELS[x] for x in SEATS if x != s})
                 new_type[s] = st.segmented_control(
                     f"{s}席のタイプ", TYPE_BUTTON_ORDER, format_func=lambda t: TYPE_LABELS[t],
-                    key=f"fix_{gno}_type_{s}", label_visibility="collapsed") or cur_type[s]
+                    key=f"fix_{gno}_type_{s}", label_visibility="collapsed", width="stretch") or cur_type[s]
         with st.container(key="fix_rank_area"):
             for s in SEATS:
                 v = st.segmented_control(
                     f"{SEAT_LABELS[s]}　{new_name[s]}", [1, 2, 3], format_func=lambda r: f"{r}着",
-                    key=_rank_key(mkey, s), on_change=_on_rank_change, args=(mkey, s))
+                    key=_rank_key(mkey, s), on_change=_on_rank_change, args=(mkey, s), width="stretch")
                 new_rank[s] = int(v) if v is not None else None
         memo_sel = st.pills("備考", MEMO_OPTIONS, selection_mode="multi",
                             format_func=lambda m: f"{m}（−{NOTE_DISCOUNTS[m]}枚）", key=f"fix_{gno}_memo") or []
@@ -3161,7 +3173,7 @@ def page_register():
     _step_label("タイプ")
     with st.container(key="reg_type_area"):
         ptype = st.segmented_control("タイプ", TYPE_BUTTON_ORDER, format_func=lambda t: TYPE_LABELS[t],
-                                     key="reg_type", label_visibility="collapsed")
+                                     key="reg_type", label_visibility="collapsed", width="stretch")
     if name and ptype is None:
         st.caption(f"名前から考えると「{TYPE_LABELS[_guess_type_from_name(name)]}」かもしれません")
 
