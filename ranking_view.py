@@ -1890,7 +1890,9 @@ SWIPE_CSS = """
         font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif; }
 .row { position: relative; overflow: hidden; border-bottom: 1px solid #e6dfdb; }
 .row:last-child { border-bottom: none; }
-.acts { position: absolute; inset: 0 0 0 auto; display: flex; }
+/* 閉じているときは裏のボタンを隠す (端数のずれで色が細い線になって見えるため) */
+.acts { position: absolute; inset: 0 0 0 auto; display: flex; visibility: hidden; }
+.row.open .acts, .row.moving .acts { visibility: visible; }
 .acts button { width: 72px; border: none; color: #ffffff; font-size: 14px; font-weight: 800; cursor: pointer;
                font-family: inherit; }
 .acts .fix { background: #6e5236; }
@@ -1916,9 +1918,19 @@ export default function (component) {
     const OPEN = 144;   // 開いたときにずらす幅 (ボタン2つ分)
     let openRow = null;
 
-    const close = (row) => { if (row) { row.front.style.transform = ""; row.el.classList.remove("open"); } };
+    const close = (row) => {
+        if (!row) return;
+        row.front.style.transform = "";
+        row.el.classList.remove("open");
+        // 閉じる動き (0.2秒) が終わってから裏のボタンを隠す
+        row.el.classList.add("moving");
+        clearTimeout(row.hideTimer);
+        row.hideTimer = setTimeout(() => row.el.classList.remove("moving"), 240);
+    };
     const open = (row) => {
         if (openRow && openRow !== row) close(openRow);
+        clearTimeout(row.hideTimer);
+        row.el.classList.remove("moving");
         row.front.style.transform = `translateX(-${OPEN}px)`;
         row.el.classList.add("open");
         openRow = row;
@@ -1959,6 +1971,8 @@ export default function (component) {
                 }
                 dragging = true;
                 front.classList.add("drag");
+                el.classList.add("moving");
+                clearTimeout(row.hideTimer);
                 front.setPointerCapture(e.pointerId);
             }
             dx = mx;
