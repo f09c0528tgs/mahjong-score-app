@@ -563,18 +563,10 @@ hr { border-color: var(--border) !important; }
 .close-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .close-title { font-weight: 900; font-size: 1.05rem; color: var(--text-primary); }
 .close-status { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; }
-.close-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.close-table th, .close-table td { padding: 0.35rem 0.3rem; border-bottom: 1px solid var(--border); color: var(--text-primary); }
-.close-table thead th { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; text-align: right; }
-.close-table thead th:first-child { text-align: left; }
-.close-table tbody th { text-align: left; font-size: 0.95rem; font-weight: 800; white-space: nowrap; }
-.close-table td { text-align: right; white-space: nowrap; }
-.close-table td b { font-family: var(--mono); font-size: 1.35rem; font-weight: 800; }
-.close-table td small { font-size: 0.7rem; margin-left: 2px; color: var(--text-muted); }
-.close-table td.close-main b { color: var(--brown); font-size: 1.6rem; }
-.close-table thead th.close-main { color: var(--brown); }
-.close-table td.close-zero b { color: var(--text-muted); font-weight: 500; }
-.close-table tr.close-sum th, .close-table tr.close-sum td { border-bottom: none; border-top: 2px solid var(--text-primary); }
+/* 締めの表が2つ以上あるときの、表の上の見出し (中間締めまで・中間締めのあと など) */
+.ab-part { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 800; color: var(--text-primary); margin: 0.6rem 0 0.25rem; }
+.ab-part:first-of-type { margin-top: 0.1rem; }
+.ab-part span { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; }
 
 /* ---------- 余白・見出し ---------- */
 [data-testid="stMainBlockContainer"] { padding-top: 1rem !important; padding-bottom: 2rem !important; max-width: 560px !important; }
@@ -2679,34 +2671,18 @@ def _hhmm(text):
     return t[11:16] if len(t) >= 16 else ""
 
 
-def _close_table_html(cols):
-    """トップ回数の一覧表。cols = [(列の見出し, count_tops の結果)]。最後の列を強調する"""
-    show_unknown = any(c["unknown"] for _, c in cols)
-    head = "".join(f'<th class="{"close-main" if i == len(cols) - 1 else ""}">{lbl}</th>'
-                   for i, (lbl, _) in enumerate(cols))
-
-    def _cells(values):
-        out = ""
-        for i, v in enumerate(values):
-            cls = ("close-main " if i == len(values) - 1 else "") + ("close-zero" if v == 0 else "")
-            out += f'<td class="{cls}"><b>{v}</b><small>回</small></td>'
-        return out
-
-    body = ""
-    for t in TYPE_BUTTON_ORDER:
-        body += f'<tr><th>{TYPE_LABELS[t]}</th>{_cells([c["tops"][t] for _, c in cols])}</tr>'
-    if show_unknown:
-        body += f'<tr><th>タイプ不明</th>{_cells([c["unknown"] for _, c in cols])}</tr>'
-    body += f'<tr class="close-sum"><th>合計</th>{_cells([c["games"] for _, c in cols])}</tr>'
-    return (f'<table class="close-table"><thead><tr><th>トップ回数</th>{head}</tr></thead>'
-            f'<tbody>{body}</tbody></table>')
-
-
-def _close_card_html(title, status, cols, done):
+def _close_card_html(title, status, parts, done):
+    """
+    締めの欄のカード。parts = [(見出し, その範囲の対局)]。それぞれを A・B の2段の表 (_ab_table_html) で出す。
+    見出しが1つだけのときは表の上の見出しを省く
+    """
+    tables = "".join(
+        (f'<div class="ab-part">{lbl}<span>{len(d)}回</span></div>' if len(parts) > 1 else "") + _ab_table_html(d)
+        for lbl, d in parts)
     return _html(f"""
         <div class="close-card {'done' if done else 'open'}">
           <div class="close-head"><span class="close-title">{title}</span><span class="close-status">{status}</span></div>
-          {_close_table_html(cols)}
+          {tables}
         </div>
     """)
 
@@ -2886,12 +2862,12 @@ def render_closing_section(df_day, closings, target_date, editable=True):
             m &= game_nos > lo
         if hi is not None:
             m &= game_nos <= hi
-        return count_tops(df_day[m])
+        return df_day[m]
 
     mid_no = int(mid["LastGameNo"]) if mid else None
     day_no = int(day["LastGameNo"]) if day else None
 
-    _step_label("締め（タイプ別のトップ回数）", "全卓の合計")
+    _step_label("締め（トップ回数とゲーム代）", "全卓の合計")
     msg = ss.pop("close_flash", None)
     if msg and editable:
         st.toast(msg, icon="✅")
@@ -2900,12 +2876,12 @@ def render_closing_section(df_day, closings, target_date, editable=True):
         status = f"✅ 1日締め {_hhmm(day['日時'])}"
         if mid:
             status = f"✅ 中間締め {_hhmm(mid['日時'])} ／ 1日締め {_hhmm(day['日時'])}"
-            cols = [("中間締めまで", part(hi=mid_no)), ("中間締めのあと", part(lo=mid_no, hi=day_no)),
-                    ("1日合計", part(hi=day_no))]
+            parts = [("1日合計", part(hi=day_no)), ("中間締めまで", part(hi=mid_no)),
+                     ("中間締めのあと", part(lo=mid_no, hi=day_no))]
         else:
-            cols = [("1日合計", part(hi=day_no))]
-        st.markdown(_close_card_html("1日締め", status, cols, True), unsafe_allow_html=True)
-        later = part(lo=day_no)["games"]
+            parts = [("1日合計", part(hi=day_no))]
+        st.markdown(_close_card_html("1日締め", status, parts, True), unsafe_allow_html=True)
+        later = len(part(lo=day_no))
         if editable and later:
             st.warning(f"1日締めのあとに {later}回 記録されています（上の表には入っていません）。"
                        "入れて数え直すときは「1日締めを取り消す」を押してから、もう一度締めてください。")
