@@ -387,9 +387,16 @@ hr { border-color: var(--border) !important; }
 .st-key-undo_bar .stButton button p { color: #ffd98a !important; font-weight: 800 !important; }
 @keyframes snack-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes snack-out { to { opacity: 0; visibility: hidden; } }
+/* エラーが出たら、気づくように左右に小さく揺らす (出た瞬間の1回だけ) */
+@keyframes pine-shake {
+    0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); } 80% { transform: translateX(2px); }
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { animation: pine-shake 0.4s ease-in-out; }
 @media (prefers-reduced-motion: reduce) {
     [data-baseweb="tab-panel"] { animation: none; }
     .st-key-undo_bar { animation: snack-out 0.01s linear var(--snack-left, 10s) forwards; }
+    [data-testid="stAlertContainer"] { animation: none !important; }
 }
 
 /* ---------- サマリバッジ (着順表タブ) ---------- */
@@ -1608,7 +1615,7 @@ def name_picker(label, names, state_key, name_types, recent=(), month=(), taken=
 # ---------- 「保存して次へ」「保存して空席に」ボタン (押すと沈み、保存が終わるまで中でリングが回る) ----------
 SAVE_BTN_HTML = """
 <button type="button" class="save" id="save">
-  <span class="face"><span class="ring" aria-hidden="true"></span><span id="text" aria-live="polite"></span></span>
+  <span class="face"><span class="ring" aria-hidden="true"></span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="text" aria-live="polite"></span></span>
 </button>
 """
 
@@ -1632,9 +1639,10 @@ SAVE_BTN_CSS = """
 .save.light .face { background: #f8f6f5; font-weight: 700; }
 .save.light:active:not(:disabled) .face, .save.light.busy .face { background: #efe9e6; }
 .save.light .ring { border-color: rgba(110, 82, 54, 0.3); border-top-color: #6e5236; }
-/* まだ押せないとき: ほかのボタンと同じ点線枠で、平らにする */
-.save:disabled:not(.busy) { padding: 0; background: #d9d0ca; color: #4f4540; border: 1px dashed #a89b93; cursor: not-allowed; }
-.save:disabled:not(.busy) .face { height: 50px; background: none; }
+/* まだ押せないとき: ほかのボタンと同じ点線枠で、平らにする (保存できた直後の ✓ の間は元の色のまま) */
+.save:disabled:not(.busy):not(.done) { padding: 0; background: #d9d0ca; color: #4f4540; border: 1px dashed #a89b93; cursor: not-allowed; }
+.save:disabled:not(.busy):not(.done) .face { height: 50px; background: none; }
+.save.done { cursor: default; }
 .save.busy { cursor: progress; }
 .ring {
     display: none; flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%;
@@ -1642,20 +1650,38 @@ SAVE_BTN_CSS = """
 }
 .save.busy .ring { display: block; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .face { transition: none; } .ring { animation-duration: 2s; } }
+/* 保存できた直後: ✓ を線で描く */
+.check { display: none; flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3;
+         stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; }
+.save.done .check { display: block; animation: draw 0.35s ease-out 0.05s forwards; }
+.save.done .ring { display: none; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .face { transition: none; } .ring { animation-duration: 2s; }
+    .save.done .check { animation: none; stroke-dashoffset: 0; }
+}
 """
 
 SAVE_BTN_JS = """
 export default function (component) {
     const { data, parentElement, setTriggerValue } = component;
     const btn = parentElement.querySelector("#save"), text = parentElement.querySelector("#text");
+    btn.data = data;   // タイマーからは最新の data を見る
 
     const show = (busy) => {
+        const d = btn.data, done = !busy && btn.classList.contains("done");
         btn.classList.toggle("busy", busy);
-        btn.disabled = busy || data.disabled;
+        btn.disabled = busy || done || d.disabled;
         btn.setAttribute("aria-busy", String(busy));
-        text.textContent = busy ? "保存中…" : data.label;
+        text.textContent = busy ? "保存中…" : done ? "保存しました" : d.label;
     };
+    // 保存できた直後は、1.2秒だけ ✓「保存しました」を出す (data.done = 保存できた時刻。1回だけ)
+    if (data.done && btn.doneFor !== data.done) {
+        btn.doneFor = data.done;
+        btn.classList.add("done");
+        clearTimeout(btn.doneTimer);
+        btn.doneTimer = setTimeout(() => { btn.classList.remove("done"); show(btn.data.busy); }, 1200);
+    }
     btn.classList.toggle("light", data.light);
     btn.title = data.help;
     // btn.sent = 押したときの受付番号。サーバーが受け付けると data.seq が変わるので、
@@ -1699,9 +1725,12 @@ def save_button(kind, label, help_text, saving, can_save, light=False):
             ss["save_request"] = kind
             ss["save_seq"] = ss.get("save_seq", 0) + 1
 
+    done = ss.get("save_done")   # 保存できた直後なら (kind, 時刻)。押したほうのボタンに ✓ を出す
+    done_at = done[1] if done and done[0] == kind and time.time() - done[1] < 3 else None
     _save_button(key=key, on_pressed_change=_on_press,
                  data={"label": label, "help": help_text, "light": light, "busy": saving == kind,
-                       "disabled": bool(saving) or not can_save, "seq": ss.get("save_seq", 0)})
+                       "disabled": bool(saving) or not can_save, "seq": ss.get("save_seq", 0),
+                       "done": done_at})
 
 
 def _recent_names(df_games):
@@ -1908,7 +1937,10 @@ SWIPE_CSS = """
 .txt { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .memo { display: inline-block; margin-left: 4px; font-size: 11px; color: #9a2f2f; font-weight: 700; }
 .chev { flex: none; color: #8a7e77; font-size: 16px; }
-@media (prefers-reduced-motion: reduce) { .front { transition: none; } }
+/* 一覧が変わったときは、行を上から少しずつずらして出す */
+.row.rise { animation: rise 0.26s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .front { transition: none; } .row.rise { animation: none; } }
 """
 
 SWIPE_JS = """
@@ -1937,10 +1969,15 @@ export default function (component) {
     };
     const send = (act, gno) => setTriggerValue("act", { act, gno, at: Date.now() });
 
+    // 中身が前と同じとき (選んだ行が変わっただけなど) は、順に出す動きをしない
+    const sig = data.rows.map((r) => r.gno + ":" + r.text + ":" + (r.memo || "")).join("|");
+    const rise = list.dataset.sig !== sig;
+    list.dataset.sig = sig;
     list.innerHTML = "";
-    for (const r of data.rows) {
+    for (const [i, r] of data.rows.entries()) {
         const el = document.createElement("li");
-        el.className = "row" + (r.gno === data.selected ? " sel" : "");
+        el.className = "row" + (r.gno === data.selected ? " sel" : "") + (rise ? " rise" : "");
+        if (rise) el.style.animationDelay = `${Math.min(i, 10) * 35}ms`;
         el.innerHTML = `<div class="acts"><button type="button" class="fix">直す</button>`
             + `<button type="button" class="del">消す</button></div>`
             + `<div class="front" role="button" tabindex="0"><span class="no"></span>`
@@ -2238,6 +2275,7 @@ def page_input():
             ok, saved_no, err = append_score_row(row)
             if ok:
                 ss["input_last_saved"] = (signature, time.time())
+                ss["save_done"] = (saving, time.time())
                 order = sorted(SEATS, key=lambda s: ranks[s])
                 result = " → ".join(seat_info[s]["name"] for s in order)
                 # 保存できたお知らせは、操作ボタンのすぐ上のスナックバー (「取り消す」付き)

@@ -639,6 +639,26 @@ hide_style = """
        transform を使うと position:fixed の部品がずれるので、透明度だけを動かす */
     @keyframes pine-fade { from { opacity: 0; } to { opacity: 1; } }
     [class*="st-key-pg_"], [data-baseweb="tab-panel"] { animation: pine-fade 0.22s ease-out; }
+    /* ランキングの表は、行を上から少しずつずらして出す (11行目以降は同時) */
+    @keyframes pine-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .st-key-pg_ranking .fit-table tbody tr { animation: pine-rise 0.26s ease-out both; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(2) { animation-delay: 0.035s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(3) { animation-delay: 0.070s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(4) { animation-delay: 0.105s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(5) { animation-delay: 0.140s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(6) { animation-delay: 0.175s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(7) { animation-delay: 0.210s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(8) { animation-delay: 0.245s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(9) { animation-delay: 0.280s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(10) { animation-delay: 0.315s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(11) { animation-delay: 0.350s; }
+    .st-key-pg_ranking .fit-table tbody tr:nth-child(n+12) { animation-delay: 0.385s; }
+    /* エラーが出たら、気づくように左右に小さく揺らす (出た瞬間の1回だけ) */
+    @keyframes pine-shake {
+        0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(5px); }
+        60% { transform: translateX(-3px); } 80% { transform: translateX(2px); }
+    }
+    [data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { animation: pine-shake 0.4s ease-in-out; }
     /* 読み込みがすぐ終わるときにチラつかないよう、0.3秒たってから出す */
     .skel { padding: 0.4rem 0 1rem; animation: pine-fade 0.2s ease-out 0.3s both; }
     .skel-bar {
@@ -654,6 +674,7 @@ hide_style = """
     @media (prefers-reduced-motion: reduce) {
         [class*="st-key-pg_"], [data-baseweb="tab-panel"] { animation: none; }
         .skel-bar { animation: none; }
+        .st-key-pg_ranking .fit-table tbody tr, [data-testid="stAlertContainer"] { animation: none !important; }
     }
 
     /* ========== はみ出さない表 (show_table) ========== */
