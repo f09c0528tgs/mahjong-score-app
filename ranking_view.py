@@ -584,7 +584,13 @@ hr { border-color: var(--border) !important; }
 .paper-table .fee-row .ab-table td, .paper-table .fee-row .ab-table th {
     border: 1px solid var(--border); background-color: var(--key); padding: 2px 4px; line-height: 1.2;
 }
-.paper-table .fee-row .ab-table td { text-align: right; }
+.paper-table .fee-row .ab-table td { text-align: right; padding-top: 0.55rem !important; }
+.paper-table .fee-row .ab-table .ab-tag { font-size: 0.52rem; }
+/* 集金済みの区切り: 回の行・名前の行・ゲーム代の行を灰緑にして、未集金の回と分ける */
+.paper-table > tbody > tr.paid > td { background: #dde4de !important; }
+.paper-table > tbody > tr.paid > .rank-cell { color: #56625a; }
+.paper-table > tbody > tr.paid > .rank1 { color: #a4564e; }
+.paper-table > tbody > tr.fee-row.paid > td { background: #d3dfd6 !important; border-bottom-color: #2f6b52; border-top-color: #2f6b52; }
 .paper-table .fee-row .ab-table thead th { background: var(--bg-card); text-align: center; padding: 1px; font-size: 0.62rem; line-height: 1.1; }
 .paper-table .fee-row .ab-table thead th:first-child { width: 2.2em; }
 .paper-table .fee-row .ab-table thead th.ab-corner b { font-size: 0.85rem; display: inline; margin-left: 2px; }
@@ -730,6 +736,12 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
 .ab-table td.ab-fee b { color: var(--brown); }
 .ab-table td.ab-back b { color: #9a2f2f; }
 .ab-table .ab-zero { font-family: var(--mono); color: var(--text-muted); }
+/* マスの左上の薄い見出し (A客・AS・A代 など) */
+.ab-table td { position: relative; padding-top: 0.75rem !important; }
+.ab-table .ab-tag {
+    position: absolute; left: 3px; top: 1px; font-size: 0.58rem; font-weight: 700; line-height: 1;
+    color: #8f9a92; font-family: "Zen Kaku Gothic New", sans-serif; letter-spacing: -0.02em;
+}
 .ab-note { font-size: 0.72rem; color: #9a2f2f; margin-top: 0.35rem; }
 .ab-note-as { color: var(--text-muted); }
 .ab-table thead th.ab-as-head { font-size: 0.6rem; letter-spacing: -0.04em; }
@@ -1566,7 +1578,7 @@ def _fee_row_html(info, cut, df_sec):
         status = '<span class="fee-status open">⏳ 未集金（ここまでの分）</span>'
     detail = _ab_table_html(df_sec, as_back=False, compact=True)
     return (
-        '<tr class="fee-row"><td colspan="4">'
+        f'<tr class="fee-row{" paid" if cut is not None else ""}"><td colspan="4">'
         f'<div class="fee-head">💰 ゲーム代 <b class="fee-total">{info["total"]}枚</b>'
         f'<span class="fee-games">（{info["games"]}回）</span>{status}</div>'
         f'<div class="fee-detail">{detail}</div>'
@@ -1646,7 +1658,9 @@ def _render_table(df_tbl, cuts=None):
 
             # 名前かタイプが前の回と変わったら名前行を出し直す (同じ人でも途中でタイプを変えたら分かるように)
             members = tuple(cur_names[x] for x in "ABC") + tuple(cur_types[x] for x in "ABC")
-            name_html = '<tr class="name-row"><td class="col-no"></td>'
+            paid = sec < len(cuts)   # 集金済みの区切りの回は色を変える (どこまで集めたか分かるように)
+            pcls = " paid" if paid else ""
+            name_html = f'<tr class="name-row{pcls}"><td class="col-no"></td>'
             for seat in ["A", "B", "C"]:
                 nm = cur_names[seat] or "-"
                 tp = cur_types[seat]
@@ -1655,7 +1669,7 @@ def _render_table(df_tbl, cuts=None):
             name_html += '</tr>'
 
             # 着順行 (回の番号はその日・その卓での連番。内部用の GameNo は出さない)。番号の下に記録の時刻
-            row_html = f'<tr><td class="col-no">{game_idx}{_time_html(row.get("日時Obj"))}</td>'
+            row_html = f'<tr class="{pcls.strip()}"><td class="col-no">{game_idx}{_time_html(row.get("日時Obj"))}</td>'
             for seat in ["A", "B", "C"]:
                 rk = cur_ranks[seat]
                 if rk == 1:
@@ -2824,14 +2838,21 @@ def _ab_table_html(df_games, df_before=None, as_back=True, compact=False):
     if ab["?"]["tops"]:
         rows.append(("?", "不明", ab["?"]))
 
-    def _n(v, unit=""):
-        return f'<b>{v}</b><small>{unit}</small>' if v else f'<span class="ab-zero">0</span>'
+    def _n(v, unit="", tag=""):
+        # tag: マスの左上に薄く出す「A客」「AS」など (どのマスが何の数か分かるように)
+        t = f'<span class="ab-tag">{tag}</span>' if tag else ""
+        return t + (f'<b>{v}</b><small>{unit}</small>' if v else f'<span class="ab-zero">0</span>')
+
+    def _tags(k):
+        if k == "?":
+            return ("不明", "不明", "不明", "不明")
+        return (f"{k}客", f"{k}S", f"{k}代", f"{k}バック")
 
     body = "".join(
         f'<tr class="ab-{"q" if k == "?" else k.lower()}"><th>{lbl}</th>'
-        f'<td>{_n(g["guest"], "回")}</td><td>{_n(g["staff"], "回")}</td>'
-        f'<td class="ab-fee">{_n(g["fee"], "枚")}</td><td class="ab-back">{_n(g["disc"], "枚")}</td>'
-        + ((f'<td class="ab-back">{_n(as_back, "枚")}</td>' if k == "A" else '<td class="ab-na"></td>')
+        f'<td>{_n(g["guest"], "回", _tags(k)[0])}</td><td>{_n(g["staff"], "回", _tags(k)[1])}</td>'
+        f'<td class="ab-fee">{_n(g["fee"], "枚", _tags(k)[2])}</td><td class="ab-back">{_n(g["disc"], "枚", _tags(k)[3])}</td>'
+        + ((f'<td class="ab-back">{_n(as_back, "枚", "AS代")}</td>' if k == "A" else '<td class="ab-na"></td>')
            if show_as else "") + '</tr>'
         for k, lbl, g in rows)
     tops = sum(g["tops"] for _, _, g in rows)   # 合計トップ数は左上の角に出す (計の段は無し)
