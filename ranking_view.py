@@ -2714,16 +2714,22 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
         if new_memo != str(row.get("備考", "") or ""):
             changes["備考"] = new_memo
 
+        # 直す・消すときは理由が必須 (logs シートの「詳細」の最後に「理由: …」として残す)
+        reason = st.text_input("直す・消す理由（必ず書いてください）", key=f"fix_{gno}_reason", max_chars=100,
+                               placeholder="例: 着順を逆に押した、席の名前を取り違えた").strip()
+        if changes and not reason:
+            st.caption("理由を書くと「この内容で直す」が押せます")
+
         with st.container(key="fix_btns"):
             c1, c2 = st.columns([1, 1.6])
             with c1:
                 st.button("やめる", use_container_width=True, key="fix_cancel", on_click=_cleanup, args=(gno,))
             with c2:
                 do_fix = st.button("この内容で直す", type="primary", use_container_width=True, key="fix_do",
-                                   disabled=not (names_ok and ranks_ok and changes))
+                                   disabled=not (names_ok and ranks_ok and changes and reason))
         if do_fix:
             detail = (f"入力アプリ {table_no}卓 {row['_no']}回目: {_game_text(row)} → "
-                      f"{_game_text(row, new_rank, new_name, new_type, new_memo)}")
+                      f"{_game_text(row, new_rank, new_name, new_type, new_memo)} 理由: {reason}")
             with st.spinner("保存中..."):
                 ok, err = update_score_row(gno, changes, detail)
             if ok:
@@ -2738,6 +2744,8 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
         # 消す (確認つき)
         if ss.get("fix_del_confirm") == gno:
             st.warning(f"{row['_no']}回目（{_game_text(row)}）を消します。元に戻せません。よろしいですか？")
+            if not reason:
+                st.error("上の「直す・消す理由」に、消す理由を書いてください")
             with st.container(key="fix_del_btns"):
                 d1, d2 = st.columns(2)
                 with d1:
@@ -2745,10 +2753,11 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
                         ss.pop("fix_del_confirm", None)
                         st.rerun()
                 with d2:
-                    do_del = st.button("消す", type="primary", use_container_width=True, key="fix_del_do")
-            if do_del:
+                    do_del = st.button("消す", type="primary", use_container_width=True, key="fix_del_do",
+                                       disabled=not reason)
+            if do_del and reason:
                 with st.spinner("保存中..."):
-                    ok, err = delete_score_row(gno, f"入力アプリ {table_no}卓 {row['_no']}回目: {_game_text(row)}")
+                    ok, err = delete_score_row(gno, f"入力アプリ {table_no}卓 {row['_no']}回目: {_game_text(row)} 理由: {reason}")
                 if ok:
                     ss["input_flash"] = f"{table_no}卓の{row['_no']}回目を消しました"
                     ss["fix_pending_close"] = gno

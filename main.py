@@ -6425,6 +6425,10 @@ def page_edit():
             st.caption(f"そのほかの備考（そのまま残します）: {other_note}")
         note = "、".join([t for t in NOTE_DISCOUNTS if t in sel_tags] + ([other_note] if other_note else []))
 
+        # 修正・削除には理由が必須 (logs シートの「詳細」の最後に「理由: …」として残す)
+        edit_reason = st.text_input("修正・削除の理由（必ず書いてください）", key=f"edit_reason_{edit_id}",
+                                    max_chars=100, placeholder="例: 着順を逆に入れた、名前を取り違えた").strip()
+
         st.divider()
         c_up, c_del, c_can = st.columns(3)
         with c_up:
@@ -6439,7 +6443,9 @@ def page_edit():
             st.session_state["editing_game_id"] = None
             st.rerun()
 
-        if submit_update:
+        if (submit_update or submit_delete) and not edit_reason:
+            st.error("修正・削除の理由を書いてください")
+        elif submit_update:
             if not p1_n or not p2_n or not p3_n:
                 st.error("名前を選択してください")
             elif sorted([p1_r, p2_r, p3_r]) != [1, 2, 3]:
@@ -6463,7 +6469,7 @@ def page_edit():
                     new_val = new_data[key]
                     if str(old_val) != str(new_val):
                         changes_list.append(f"{label_}: {old_val}→{new_val}")
-                diff_text = ", ".join(changes_list) if changes_list else "変更なし"
+                diff_text = (", ".join(changes_list) if changes_list else "変更なし") + f" 理由: {edit_reason}"
 
                 buffer_update(edit_id, new_data, detail=diff_text)
                 st.session_state["success_msg"] = f"🔄 修正を一時保存しました — 未保存: {pending_count()}件"
@@ -6471,8 +6477,8 @@ def page_edit():
                 st.session_state["editing_game_id"] = None
                 st.rerun()
 
-        if submit_delete:
-            del_info = f"{row['日時']} {row['TableNo']}卓 Set{row['SetNo']}"
+        elif submit_delete:
+            del_info = f"{row['日時']} {row['TableNo']}卓 Set{row['SetNo']} 理由: {edit_reason}"
             buffer_delete(edit_id, info=del_info)
             st.session_state["success_msg"] = f"🗑 削除を一時保存しました — 未保存: {pending_count()}件"
             st.session_state["page"] = st.session_state.get("edit_return_page", "home")
