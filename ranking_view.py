@@ -673,15 +673,13 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
     }
     [data-testid="stVerticalBlock"] { gap: 0.55rem !important; }
     h1 { font-size: 1.2rem !important; }
-    /* 卓番・セット、下の操作ボタンは横に並べたまま */
-    .st-key-table_set [data-testid="stHorizontalBlock"],
+    /* 下の操作ボタンなどは横に並べたまま */
     .st-key-action_bar [data-testid="stHorizontalBlock"],
     .st-key-fee_confirm [data-testid="stHorizontalBlock"],
     .st-key-fix_btns [data-testid="stHorizontalBlock"],
     .st-key-fix_del_btns [data-testid="stHorizontalBlock"],
     .st-key-close_confirm [data-testid="stHorizontalBlock"],
     .st-key-close_btns [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
-    .st-key-table_set [data-testid="stColumn"],
     .st-key-action_bar [data-testid="stColumn"],
     .st-key-fee_confirm [data-testid="stColumn"],
     .st-key-fix_btns [data-testid="stColumn"],
@@ -2016,11 +2014,11 @@ def _seat_key(table_no, seat):
 
 def _table_mem(table_no):
     """
-    卓ごとの入力内容 (名前・セット・手で変えたタイプ) の控え。
+    卓ごとの入力内容 (名前・手で変えたタイプ) の控え。
     Streamlit は画面に出ていない入力欄の値を捨てるので、別の卓に切り替えて戻ってきたときに、ここから戻す。
     """
     mem = st.session_state.setdefault("table_mem", {})
-    return mem.setdefault(int(table_no), {"names": {}, "set": None, "types": {}})
+    return mem.setdefault(int(table_no), {"names": {}, "types": {}})
 
 
 def _clear_seats(table_no):
@@ -2362,18 +2360,10 @@ def page_input():
 
     tmem = _table_mem(table_no)
 
-    # --- セット (卓ごと。初めて開いたときは、その卓の今日最後のセット) ---
-    set_key = f"input_set_no_{table_no}"
-    if set_key not in ss:
-        ss[set_key] = tmem["set"] or tstat.get(table_no, {}).get("last_set", 1)
-    with st.container(key="table_set"):
-        col_s, col_info = st.columns(2)
-        with col_s:
-            set_no = st.number_input("セット", min_value=1, step=1, key=set_key)
-            tmem["set"] = int(set_no)
-        with col_info:
-            st.markdown(_html(f'<div class="table-now">{table_tag_html(table_no)}'
-                              f'<span>に入力します</span></div>'), unsafe_allow_html=True)
+    # --- セット: 入力欄は 2026-12-05 にやめた。SetNo の列には、その卓の今日最後のセット (無ければ1) をそのまま入れる ---
+    set_no = int(tstat.get(table_no, {}).get("last_set", 1) or 1)
+    st.markdown(_html(f'<div class="table-now">{table_tag_html(table_no)}'
+                      f'<span>に入力します</span></div>'), unsafe_allow_html=True)
 
     # --- メンバー (卓ごとに覚えておく) ---
     _step_label("メンバー", "席を押すと名前の一覧が出ます")
@@ -2486,7 +2476,7 @@ def page_input():
         elif undo_offer and not saving:
             _render_undo_bar(notice_slot, undo_offer)
         st.markdown(_html(f'<div class="bar-target">入力先 {table_tag_html(table_no)}'
-                          f'<span>セット{int(set_no)}・{games_here + 1}回目</span></div>'),
+                          f'<span>{games_here + 1}回目</span></div>'),
                     unsafe_allow_html=True)
         c_clear, c_next, c_end = st.columns([1, 1.45, 1.45])
         with c_clear:
@@ -2557,7 +2547,7 @@ def page_input():
     sum_slot.markdown(_html(f"""
         <div class="sum-card" style="border-left: 6px solid {color};">
           <div>
-            <span class="sum-label">{table_tag_html(table_no)} セット{int(set_no)}</span>
+            <span class="sum-label">{table_tag_html(table_no)}</span>
             {others_html}
           </div>
           <span class="sum-value">{len(df_tbl) + 1}回目 <small>/ {fee_txt}</small></span>
@@ -2661,7 +2651,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
 
     with st.container(key="fix_box"):
         st.markdown(_html(f'<div class="fix-head">{row["_no"]}回目を直す'
-                          f'<span>セット{int(row.get("SetNo", 0) or 0)}</span></div>'), unsafe_allow_html=True)
+                          '</div>'), unsafe_allow_html=True)
         if row["_sec"] < len(cuts):
             st.caption("⚠️ この回はゲーム代を集金済みの区切りに入っています。直すと、その区切りの枚数も変わります。")
         if closings_today:
