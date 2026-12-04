@@ -1637,8 +1637,14 @@ hide_style = """
         .paper-block + .paper-block thead { display: none; }
     }
     .paper-wrap .paper-table { margin: 0 !important; }
+    /* 名前は途中で折り返さない (「（」の前だけ折り返せる。入力アプリと同じ) */
+    .paper-table .name-row td, .paper-table .name-txt { word-break: keep-all; overflow-wrap: normal; }
+    .paper-table .name-txt .nw { white-space: nowrap; }
     @media (min-width: 700px) {
-        .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: start; gap: 12px; margin-bottom: 10px; max-width: 1200px; }
+        /* 列の下をそろえる: 同じ段の列は同じ高さにし、短い列の下は紙の色で埋める (入力アプリと同じ) */
+        .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: stretch; gap: 12px; margin-bottom: 10px; max-width: 1200px; }
+        .paper-block { background: #fffdf7; border: 1px solid #c2bba5; }
+        .paper-block > .paper-table { border-style: hidden; }
         .paper-cols .paper-table { max-width: none; }
         .paper-wrap .paper-foot { max-width: 560px; }
     }
@@ -8073,6 +8079,20 @@ def _split_chunks(items, size=PAPER_CHUNK):
     return [items[i:i + size] for i in range(0, len(items), size)]
 
 
+def _name_cell_html(nm, tp):
+    """
+    着順表の名前のマス。名前は途中で折り返さない (「小松」と「（こまつ）」の間だけ折り返せる)。タイプは名前の後ろ。
+    ※ 入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    """
+    m = re.search(r"[（(]", nm)
+    if m and m.start() > 0:   # かっこから後ろはまとめて1行に (「泉（いずみ）s」の s だけが下に落ちないように)
+        nm = f'{html_escape(nm[:m.start()])}<wbr><span class="nw">{html_escape(nm[m.start():])}</span>'
+    else:
+        nm = html_escape(nm)
+    type_disp = f'<span class="name-type">{html_escape(tp)}</span>' if tp else ""
+    return f'<td><span class="name-txt">{nm}</span>{type_disp}</td>'
+
+
 def _paper_html(blocks, foot=""):
     """着順表のブロックを並べる。スマホでは縦1本、幅のある画面では横に並べる (CSS の .paper-cols)"""
     inner = "".join(f'<div class="paper-block">{b}</div>' for b in blocks)
@@ -8150,10 +8170,7 @@ def render_score_sheet(df_day):
             members = tuple(cur_names[x] for x in "ABC") + tuple(cur_types[x] for x in "ABC")
             name_html = '<tr class="name-row"><td class="col-no"></td>'
             for seat in ["A", "B", "C"]:
-                nm = cur_names[seat] if cur_names[seat] else "-"
-                tp = cur_types[seat]
-                tp_disp = f'<span class="name-type">{tp}</span>' if tp else ""
-                name_html += f'<td>{nm}{tp_disp}</td>'
+                name_html += _name_cell_html(cur_names[seat] if cur_names[seat] else "-", cur_types[seat])
             name_html += '</tr>'
 
             try:

@@ -566,20 +566,42 @@ hr { border-color: var(--border) !important; }
     padding: 3px 4px;
 }
 .paper-table .empty-cell { color: #a99d95; }
-/* ゲーム代の区切り行 */
+/* ゲーム代の区切り行 (たたみ式。1行目を押すと A・B の表が右寄せで開く) */
 .paper-table .fee-row td {
-    background: #f6eee3; text-align: left; padding: 5px 8px;
-    border-top: 2px dashed #a67c52; border-bottom: 3px double #a67c52;
+    background: #f6eee3; text-align: left; padding: 4px 8px;
+    border-top: 3px solid #a67c52; border-bottom: 3px solid #a67c52;
 }
-.paper-table .fee-head { font-size: 0.85rem; font-weight: 800; color: #3b2a1a; }
-.paper-table .fee-total { color: #a6362a; font-size: 1.05rem; font-family: var(--mono); }
-.paper-table .fee-games { font-size: 0.72rem; color: #5a4632; font-weight: 700; margin-left: 2px; }
-.paper-table .fee-status {
-    float: right; font-size: 0.7rem; font-weight: 800; padding: 1px 6px; border-radius: 4px;
+.paper-table .fee-fold > summary {
+    list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    gap: 4px; flex-wrap: wrap; min-height: 28px;
 }
-.paper-table .fee-status.done { background: #dcebdf; color: #1d5233; }
-.paper-table .fee-status.open { background: #f7dfc9; color: #8a3c13; }
-.paper-table .fee-detail { font-size: 0.74rem; color: #46382a; line-height: 1.45; margin-top: 4px; clear: both; }
+.paper-table .fee-fold > summary::-webkit-details-marker { display: none; }
+.paper-table .fee-head { font-size: 0.76rem; font-weight: 800; color: #3b2a1a; white-space: nowrap; }
+.paper-table .fee-total { color: #a6362a; font-size: 0.95rem; font-family: var(--mono); }
+.paper-table .fee-games { font-size: 0.64rem; color: #5a4632; font-weight: 700; margin-left: 4px; }
+.paper-table .fee-right { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; margin-left: auto; }
+.paper-table .fee-status { font-size: 0.64rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; }
+.paper-table .fee-status.done { background: #1f4d3a; color: #ffffff; }
+.paper-table .fee-status.open { background: #8a3c13; color: #ffffff; }
+.paper-table .fee-more { font-size: 0.64rem; font-weight: 700; color: #3f4a43; }
+.paper-table .fee-more::after { content: " ▸"; }
+.paper-table .fee-fold[open] .fee-more::after { content: " ▾"; }
+.paper-table .fee-detail {
+    font-size: 0.74rem; color: #46382a; line-height: 1.45; margin-top: 4px;
+    display: flex; flex-direction: column; align-items: flex-end;
+}
+.paper-table .fee-detail .ab-table { width: auto; max-width: 100%; margin: 0; }
+.paper-table .fee-detail .ab-note { text-align: right; }
+/* 中間締めの位置の赤い線 */
+.paper-table .mid-row td {
+    background: #fbefee !important; color: #9a2f2f; font-weight: 800; font-size: 0.74rem;
+    border-top: 3px solid #9a2f2f; border-bottom: 3px solid #9a2f2f; padding: 3px 6px; text-align: center;
+}
+.paper-table .mid-row span { font-weight: 600; font-size: 0.66rem; margin-left: 4px; }
+/* 名前は途中で折り返さない (「（」の前だけ折り返せる)。タイプは名前に続けて、入りきらなければ下の行へ */
+.paper-table .name-row td { word-break: keep-all; overflow-wrap: normal; }
+.paper-table .name-txt { word-break: keep-all; }
+.paper-table .name-txt .nw { white-space: nowrap; }
 /* ゲーム代の行の中の A・B の表: 着順表 (.paper-table) の枠線・背景を引き継がないようにする */
 .paper-table .fee-row .ab-table td, .paper-table .fee-row .ab-table th {
     border: 1px solid var(--border); background-color: var(--key); padding: 2px 4px; line-height: 1.2;
@@ -590,7 +612,7 @@ hr { border-color: var(--border) !important; }
 .paper-table > tbody > tr.paid > td { background: #dde4de !important; }
 .paper-table > tbody > tr.paid > .rank-cell { color: #56625a; }
 .paper-table > tbody > tr.paid > .rank1 { color: #a4564e; }
-.paper-table > tbody > tr.fee-row.paid > td { background: #d3dfd6 !important; border-bottom-color: #2f6b52; border-top-color: #2f6b52; }
+.paper-table > tbody > tr.fee-row.paid > td { background: #d3dfd6 !important; border-bottom-color: #1f4d3a; border-top-color: #1f4d3a; }
 .paper-table .fee-row .ab-table thead th { background: var(--bg-card); text-align: center; padding: 1px; font-size: 0.62rem; line-height: 1.1; }
 .paper-table .fee-row .ab-table thead th:first-child { width: 2.2em; }
 .paper-table .fee-row .ab-table thead th.ab-corner b { font-size: 0.85rem; display: inline; margin-left: 2px; }
@@ -701,7 +723,10 @@ h3 { font-size: 1rem !important; line-height: 1.35 !important; margin-top: 0.6re
     [data-testid="stMainBlockContainer"] { max-width: 1240px !important; }
     .st-key-page_input, .st-key-page_register { max-width: 560px; width: 100%; margin: 0 auto; }
     .st-key-close_area_today, .st-key-close_area_past { max-width: 600px; }
-    .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: start; gap: 12px; margin-bottom: 10px; }
+    /* 列の下をそろえる: 同じ段の列は同じ高さにし、短い列の下は紙の色で埋める (以前は短い列の下に大きな空白ができてガタガタに見えた) */
+    .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: stretch; gap: 12px; margin-bottom: 10px; }
+    .paper-block { background: #fffdf9; border: 1px solid #d8cfc6; }
+    .paper-block > .paper-table { border-style: hidden; }
     .paper-wrap .paper-foot { max-width: 560px; }
 }
 
@@ -1660,22 +1685,53 @@ def _render_one_sheet(df_day, table_no, fees):
         _render_table(df_tbl, get_fee_cuts(fees, table_no))
 
 
-def _fee_row_html(info, cut, df_sec):
-    """区切りの最後に入れる「ゲーム代」の行。中身は締めと同じ A・B の2段の表 (Aスタッフゲームバックの列は無し)"""
+def _hhmm(text):
+    """「2026-12-05 6:30:12」なども読めるように、日時の文字から 時:分 を取り出す (読めなければ空)"""
+    t = pd.to_datetime(str(text).strip(), errors="coerce")
+    return "" if pd.isna(t) else t.strftime("%H:%M")
+
+
+def _fee_row_html(info, cut, df_sec, first_no=None, last_no=None):
+    """
+    区切りの最後に入れる「ゲーム代」の行 (2026-12-05〜 たたみ式)。
+    1行目に「ゲーム代 N枚・何回目〜何回目・集金済 時刻・内訳」。押すと、締めと同じ A・B の2段の表が右寄せで開く。
+    集金済みの区切りは最初たたんでおき、未集金の区切りだけ最初から開いておく。
+    """
     if cut is not None:
-        t = str(cut.get("日時", ""))
-        hhmm = t[11:16] if len(t) >= 16 else ""
-        status = f'<span class="fee-status done">✅ 集金済 {hhmm}</span>'
+        status = f'<span class="fee-status done">集金済 {_hhmm(cut.get("日時", ""))}</span>'
     else:
-        status = '<span class="fee-status open">⏳ 未集金（ここまでの分）</span>'
+        status = '<span class="fee-status open">未集金</span>'
+    span = f"{first_no}〜{last_no}回" if first_no is not None and last_no is not None else f"{info['games']}回"
     detail = _ab_table_html(df_sec, as_back=False, compact=True)
     return (
         f'<tr class="fee-row{" paid" if cut is not None else ""}"><td colspan="4">'
-        f'<div class="fee-head">💰 ゲーム代 <b class="fee-total">{info["total"]}枚</b>'
-        f'<span class="fee-games">（{info["games"]}回）</span>{status}</div>'
-        f'<div class="fee-detail">{detail}</div>'
+        f'<details class="fee-fold"{"" if cut is not None else " open"}><summary>'
+        f'<span class="fee-head">ゲーム代 <b class="fee-total">{info["total"]}枚</b>'
+        f'<span class="fee-games">{span}</span></span>'
+        f'<span class="fee-right">{status}<span class="fee-more">内訳</span></span></summary>'
+        f'<div class="fee-detail">{detail}</div></details>'
         '</td></tr>'
     )
+
+
+def _mid_row_html(rec):
+    """中間締めの位置に入れる赤い線の行"""
+    return (f'<tr class="mid-row"><td colspan="4">中間締め {_hhmm(rec.get("日時", ""))}'
+            f'<span>（ここまで{int(rec.get("回数", 0) or 0)}回・全卓）</span></td></tr>')
+
+
+def _name_cell_html(nm, tp):
+    """
+    着順表の名前のマス。名前は途中で折り返さない (「小松」と「（こまつ）」の間だけ折り返せる)。タイプは名前の後ろ。
+    ※ メインアプリ (main.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    """
+    m = re.search(r"[（(]", nm)
+    if m and m.start() > 0:   # 「小松」+「（こまつ）」: かっこから後ろはまとめて1行に (「泉（いずみ）s」の s だけが下に落ちないように)
+        nm = f'{html_escape(nm[:m.start()])}<wbr><span class="nw">{html_escape(nm[m.start():])}</span>'
+    else:
+        nm = html_escape(nm)
+    type_disp = f'<span class="name-type">{html_escape(tp)}</span>' if tp else ""
+    return f'<td><span class="name-txt">{nm}</span>{type_disp}</td>'
 
 
 def _time_html(t):
@@ -1728,6 +1784,18 @@ def _render_table(df_tbl, cuts=None):
 
     df_tbl = _sheet_order(df_tbl, cuts)
 
+    # 中間締めの位置 (締めは全卓共通の GameNo。この卓で、締めに入る回のうち表で一番下の回のあとに線を引く)
+    mid_rec, mid_after = None, None
+    try:
+        if not df_tbl.empty and "論理日付" in df_tbl.columns:
+            mid_rec = get_day_closings(load_closings(), df_tbl["論理日付"].iloc[0]).get(CLOSE_MID)
+    except Exception:
+        mid_rec = None
+    if mid_rec is not None:
+        inside = [i for i, g in enumerate(df_tbl["GameNo"]) if int(g) <= int(mid_rec["LastGameNo"])]
+        if inside:   # 締めのあとに回が無いときも、最後の回の下に線を引く (どこまで締めたか分かるように)
+            mid_after = int(df_tbl["GameNo"].iloc[inside[-1]])
+
     thead = ('<thead><tr><th class="col-no">回</th><th class="seat-head-A">A席</th>'
              '<th class="seat-head-B">B席</th><th class="seat-head-C">C席</th></tr></thead>')
 
@@ -1754,10 +1822,7 @@ def _render_table(df_tbl, cuts=None):
             pcls = " paid" if paid else ""
             name_html = f'<tr class="name-row{pcls}"><td class="col-no"></td>'
             for seat in ["A", "B", "C"]:
-                nm = cur_names[seat] or "-"
-                tp = cur_types[seat]
-                type_disp = f'<span class="name-type">{tp}</span>' if tp else ""
-                name_html += f'<td>{nm}{type_disp}</td>'
+                name_html += _name_cell_html(cur_names[seat] or "-", cur_types[seat])
             name_html += '</tr>'
 
             # 着順行 (回の番号はその日・その卓での連番。内部用の GameNo は出さない)。番号の下に記録の時刻
@@ -1774,12 +1839,16 @@ def _render_table(df_tbl, cuts=None):
                     row_html += '<td class="empty-cell">·</td>'
             row_html += '</tr>'
 
+            if i == 0:
+                sec_first = game_idx
             fee_html = ""
             if i == n_sec - 1:   # 区切りの最後の回のあとにゲーム代の行
                 info = calc_game_fee(df_sec)
                 cut = cuts[sec] if sec < len(cuts) else None
                 totals["done" if cut is not None else "open"] += info["total"]
-                fee_html = _fee_row_html(info, cut, df_sec)
+                fee_html = _fee_row_html(info, cut, df_sec, sec_first, game_idx)
+            if mid_after is not None and int(row["GameNo"]) == mid_after:
+                fee_html += _mid_row_html(mid_rec)   # ゲーム代の行があれば、そのあとに線
             entries.append((sec, members, name_html, row_html, fee_html))
 
     blocks = []
