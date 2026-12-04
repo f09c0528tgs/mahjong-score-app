@@ -1085,7 +1085,7 @@ def parse_datetime_mixed(s):
 # 営業日は朝9時で切り替わる。ただし前の日の「1日締め」がまだなら、9:00〜12:00 の対局は前の日のまま。
 # (例: 12/4 8:55 と 9:10 に終わった対局は、1日締めの前ならどちらも 12/3 の対局)
 # 締めを押し忘れても、12:00 を過ぎた対局は新しい日になる。前の日に対局が無ければ持ち越さない。
-# 1日締めの日時より後に終わった対局は新しい日。
+# 1日締めの日時より後に終わった対局は新しい日。9時より前でも、1日締めをしたらその時点で次の日に切り替わる (2026-12-05〜)。
 # ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じものがある。片方を直したらもう片方も直すこと。
 LOGICAL_DAY_HOUR = 9      # 営業日の切り替え時刻
 LOGICAL_CARRY_HOURS = 3   # 1日締めの前なら、切り替えから何時間までの対局を前の日に入れるか (9:00〜12:00)
@@ -1135,6 +1135,16 @@ def _carried_date(t, base, open_days, close_times):
     return prev
 
 
+def _after_close(t, d, close_times):
+    """その日 (d) の1日締めより後 (t) なら、次の日にする (締めたら9時を待たずに日付を切り替える)"""
+    for _ in range(3):
+        ct = close_times.get(d)
+        if ct is None or ct > t:
+            break
+        d = d + timedelta(days=1)
+    return d
+
+
 def compute_logical_dates(dt_objs, close_times):
     """日時Obj の列から論理日付の列 (date) を作る。close_times は close_times_by_date() の結果"""
     close_times = close_times or {}
@@ -1142,20 +1152,21 @@ def compute_logical_dates(dt_objs, close_times):
     times = list(dt_objs)
     out = [(_carried_date(t, b, open_days, close_times) if c else b)
            for t, b, c in zip(times, base, carry)]
+    if close_times:
+        out = [(_after_close(t, d, close_times) if d in close_times else d) for t, d in zip(times, out)]
     return pd.Series(out, index=dt_objs.index, dtype=object)
 
 
 def logical_date_at(t, dt_objs, close_times):
     """時刻 t (JST, タイムゾーン無し) の論理日付。dt_objs は今までの対局の日時Obj"""
+    close_times = close_times or {}
     t = pd.Timestamp(t)
     shifted = t - timedelta(hours=LOGICAL_DAY_HOUR)
-    base = shifted.date()
-    if shifted.hour >= LOGICAL_CARRY_HOURS:
-        return base
-    if dt_objs is None or len(dt_objs) == 0:
-        return base
-    _, _, open_days = _carry_info(dt_objs)
-    return _carried_date(t, base, open_days, close_times or {})
+    d = shifted.date()
+    if shifted.hour < LOGICAL_CARRY_HOURS and dt_objs is not None and len(dt_objs) > 0:
+        _, _, open_days = _carry_info(dt_objs)
+        d = _carried_date(t, d, open_days, close_times)
+    return _after_close(t, d, close_times)
 
 
 def process_score_df(df, close_times=None):
@@ -3340,7 +3351,7 @@ def render_closing_section(df_day, closings, target_date, editable=True):
 def page_today():
     st.title("今日の着順表")
     today = get_today_logical_date()
-    st.caption(f"論理日付: **{today.strftime('%Y年%m月%d日')}** (午前9時まで、または1日締めの前なら正午までは前日扱い)")
+    st.caption(f"論理日付: **{today.strftime('%Y年%m月%d日')}** (朝9時に切り替え。1日締めをするとすぐ次の日に。締める前なら正午までは前日のまま)")
 
     with st.spinner("データ読込中..."):
         df = load_score_data()
@@ -3385,28 +3396,28 @@ def page_past():
     with st.spinner("データ読込中..."):
         df = load_score_data()
 
-    dates = get_available_dates(df)
+    # 今日 (1日締めの前の営業日) は「今日の着順表」で見るので、ここには昨日から (2026-12-05〜)
+    today = get_today_logical_date(df)
+    dates = [d for d in get_available_dates(df) if d < today]
     if not dates:
-        st.info("対局データがありません。")
+        st.info("過去の対局データがありません。")
         return
 
-    # 日付選択
-    date_labels = []
-    for d in dates:
-        weekday = ["月", "火", "水", "木", "金", "土", "日"][d.weekday()]
-        date_labels.append(f"{d.strftime('%Y年%m月%d日')} ({weekday})")
-
-    sel_idx = st.selectbox(
+    # 日付選択 (選んだ日付を覚えておく。日付が切り替わって一覧から消えたら、一番新しい日に戻す)
+    ss = st.session_state
+    if ss.get("past_date_select") not in dates:
+        ss["past_date_select"] = dates[0]
+    wd = ["月", "火", "水", "木", "金", "土", "日"]
+    selected_date = st.selectbox(
         "日付を選択",
-        range(len(dates)),
-        format_func=lambda i: date_labels[i],
+        dates,
+        format_func=lambda d: f"{d.strftime('%Y年%m月%d日')} ({wd[d.weekday()]})",
         key="past_date_select",
     )
-    selected_date = dates[sel_idx]
 
     df_day = get_games_by_date(df, selected_date)
 
-    _step_label(f"{date_labels[sel_idx]} の着順表")
+    _step_label(f"{selected_date.strftime('%Y年%m月%d日')} ({wd[selected_date.weekday()]}) の着順表")
     _render_day_summary(df_day)
     with st.container(key="close_area_past"):
         render_closing_section(df_day, load_closings(), selected_date, editable=False)
