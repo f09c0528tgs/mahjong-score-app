@@ -8029,35 +8029,38 @@ def page_sheets():
         st.info("対局データがありません。")
         return
 
-    # 対局のある日付を新しい順で取得
+    # 対局のある日付を新しい順で取得 (今日は除き、昨日から。入力アプリと同じ)
+    today = get_today_logical_date(df)
     dates = sorted(
-        [d for d in df["論理日付"].unique() if d and str(d) != "1900-01-01"],
+        [d for d in df["論理日付"].unique() if d and str(d) != "1900-01-01" and d < today],
         reverse=True
     )
     if not dates:
-        st.info("対局データがありません。")
+        st.info("過去の対局データがありません。")
         return
 
     wn = ["月", "火", "水", "木", "金", "土", "日"]
-    labels = []
-    for d in dates:
+
+    def _label(d):
         try:
-            labels.append(f"{d.strftime('%Y年%m月%d日')} ({wn[d.weekday()]})")
+            return f"{d.strftime('%Y年%m月%d日')} ({wn[d.weekday()]})"
         except Exception:
-            labels.append(str(d))
+            return str(d)
 
     # 別のページ (編集ページなど) から戻ったときも、さっき見ていた日付を出す
-    # (画面に出ていない部品の値は Streamlit が捨てるので、別のキーに控えておく)
-    if "sheets_date_select" not in st.session_state and st.session_state.get("sheets_date_value") in dates:
-        st.session_state["sheets_date_select"] = dates.index(st.session_state["sheets_date_value"])
-    idx = st.selectbox(
+    # (画面に出ていない部品の値は Streamlit が捨てるので、別のキーに控えておく)。
+    # 1日締めで一覧が変わってその日が無くなったら、昨日を出す
+    ss = st.session_state
+    if ss.get("sheets_date_select") not in dates:
+        saved = ss.get("sheets_date_value")
+        ss["sheets_date_select"] = saved if saved in dates else dates[0]
+    target_date = st.selectbox(
         "📅 日付を選択",
-        range(len(dates)),
-        format_func=lambda i: labels[i],
+        dates,
+        format_func=_label,
         key="sheets_date_select",
     )
-    target_date = dates[idx]
-    st.session_state["sheets_date_value"] = target_date
+    ss["sheets_date_value"] = target_date
 
     df_day = df[df["論理日付"] == target_date].copy()
     # 卓 → セット → 時刻 → 入力順 (後から日時を指定して入れた局も、正しい位置に並ぶように。入力アプリと同じ)
