@@ -2393,15 +2393,23 @@ def parse_datetime_mixed(s):
 # (例: 12/4 8:55 と 9:10 に終わった対局は、1日締めの前ならどちらも 12/3 の対局)
 # 締めを押し忘れても、12:00 を過ぎた対局は新しい日になる。前の日に対局が無ければ持ち越さない。
 # 1日締めの日時より後に終わった対局は新しい日。9時より前でも、1日締めをしたらその時点で次の日に切り替わる (2026-12-05〜)。
+# 締めと同じ分の回は、締めたときの LastGameNo より後の番号なら締めたあととする (シートの日時は分までしか読めず、前の日に入ってしまうため)。
 # ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じものがある。片方を直したらもう片方も直すこと。
 LOGICAL_DAY_HOUR = 9      # 営業日の切り替え時刻
 LOGICAL_CARRY_HOURS = 3   # 1日締めの前なら、切り替えから何時間までの対局を前の日に入れるか (9:00〜12:00)
 CLOSE_DAY_KIND = "1日締め"
 
 
+class CloseTimes(dict):
+    """{論理日付(date): 1日締めの日時}。last_no に {論理日付: 締めたときの LastGameNo} も持つ"""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.last_no = {}
+
+
 def close_times_by_date(df_close):
     """day_closings の表から {論理日付(date): 1日締めの日時} を作る。同じ日が2つあれば早い方"""
-    out = {}
+    out = CloseTimes()
     if df_close is None or len(df_close) == 0:
         return out
     d = df_close.copy()
@@ -2413,13 +2421,37 @@ def close_times_by_date(df_close):
         return out
     dates = pd.to_datetime(d["論理日付"].astype(str).str.strip().str.lstrip("'"), errors="coerce")
     times = parse_datetime_mixed(d["日時"].astype(str).str.strip())
-    for ld, t in zip(dates, times):
+    nos = (pd.to_numeric(d["LastGameNo"], errors="coerce") if "LastGameNo" in d.columns
+           else pd.Series([None] * len(d), index=d.index))
+    for ld, t, n in zip(dates, times, nos):
         if pd.isna(ld) or pd.isna(t):
             continue
         k = ld.date()
         if k not in out or t < out[k]:
             out[k] = t
+            if pd.isna(n):
+                out.last_no.pop(k, None)
+            else:
+                out.last_no[k] = int(n)
     return out
+
+
+def _is_after_close(t, no, day, close_times):
+    """
+    日時 t・GameNo no の対局が、day の1日締めより後か。基本は時刻で比べる。
+    ただしシートの日時は分までしか読めないことがある (例: 8:47:03 に締めたあとの回が 8:47 と読める) ので、
+    締めと同じ分の回は、締めたときの LastGameNo より大きい番号なら「締めたあと」とする。
+    (番号だけで決めないのは、昔の対局を後からまとめて入れた行は番号が新しくても日時が古いため)
+    """
+    ct = close_times.get(day)
+    if ct is None:
+        return False
+    if ct <= t:
+        return True
+    last = getattr(close_times, "last_no", {}).get(day)
+    if last is None or no is None or pd.isna(no) or int(no) <= 0:
+        return False
+    return t >= ct.floor("min") and int(no) > last
 
 
 def _carry_info(dt_objs):
@@ -2431,36 +2463,39 @@ def _carry_info(dt_objs):
     return base, carry, open_days
 
 
-def _carried_date(t, base, open_days, close_times):
-    """持ち越し候補の対局 (日時 t) の論理日付"""
+def _carried_date(t, base, open_days, close_times, no=None):
+    """持ち越し候補の対局 (日時 t・GameNo no) の論理日付"""
     prev = base - timedelta(days=1)
     if prev not in open_days:
         return base
-    ct = close_times.get(prev)
-    if ct is not None and ct <= t:
+    if _is_after_close(t, no, prev, close_times):
         return base
     return prev
 
 
-def _after_close(t, d, close_times):
-    """その日 (d) の1日締めより後 (t) なら、次の日にする (締めたら9時を待たずに日付を切り替える)"""
+def _after_close(t, d, close_times, no=None):
+    """その日 (d) の1日締めより後なら、次の日にする (締めたら9時を待たずに日付を切り替える)"""
     for _ in range(3):
-        ct = close_times.get(d)
-        if ct is None or ct > t:
+        if not _is_after_close(t, no, d, close_times):
             break
         d = d + timedelta(days=1)
     return d
 
 
-def compute_logical_dates(dt_objs, close_times):
-    """日時Obj の列から論理日付の列 (date) を作る。close_times は close_times_by_date() の結果"""
+def compute_logical_dates(dt_objs, close_times, game_nos=None):
+    """
+    日時Obj の列から論理日付の列 (date) を作る。close_times は close_times_by_date() の結果。
+    game_nos (GameNo の列) を渡すと、1日締めの前か後かを番号でも確かめる。
+    """
     close_times = close_times or {}
     base, carry, open_days = _carry_info(dt_objs)
     times = list(dt_objs)
-    out = [(_carried_date(t, b, open_days, close_times) if c else b)
-           for t, b, c in zip(times, base, carry)]
+    nos = list(game_nos) if game_nos is not None else [None] * len(times)
+    out = [(_carried_date(t, b, open_days, close_times, n) if c else b)
+           for t, b, c, n in zip(times, base, carry, nos)]
     if close_times:
-        out = [(_after_close(t, d, close_times) if d in close_times else d) for t, d in zip(times, out)]
+        out = [(_after_close(t, d, close_times, n) if d in close_times else d)
+               for t, d, n in zip(times, out, nos)]
     return pd.Series(out, index=dt_objs.index, dtype=object)
 
 
@@ -2518,7 +2553,7 @@ def process_score_df(df, close_times=None):
     if "日時" in df.columns:
         df["日時Obj"] = parse_datetime_mixed(df["日時"])
         df["日時Obj"] = df["日時Obj"].fillna(pd.Timestamp("1900-01-01"))
-        df["論理日付"] = compute_logical_dates(df["日時Obj"], close_times)
+        df["論理日付"] = compute_logical_dates(df["日時Obj"], close_times, df["GameNo"])
         # 同じ日時の局 (セットごとにまとめて同じ時刻で入れた分など) は GameNo (入力順) で並べる
         _keys = ["論理日付", "TableNo", "日時Obj"] + (["GameNo"] if "GameNo" in df.columns else [])
         df = df.sort_values(_keys, kind="stable")
