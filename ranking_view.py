@@ -79,6 +79,25 @@ h1, h2, h3, h4 { color: var(--text-primary) !important; font-weight: 800 !import
 .stApp p, .stApp li, .stApp label, .stApp span { color: inherit; }
 [data-testid="stMarkdownContainer"] { color: var(--text-primary); }
 
+/* ---------- 画面の切り替え (上の4つのピル。以前のタブと同じ見た目) ---------- */
+.st-key-nav_area { max-width: 560px; }
+.st-key-nav_area [data-testid="stButtonGroup"] div:has(> button) { flex-wrap: nowrap !important; gap: 5px !important; }
+.st-key-nav_area [data-testid="stButtonGroup"] button {
+    flex: 1 1 auto !important; min-width: 0 !important; min-height: 36px !important;
+    background: var(--key) !important; color: var(--text-primary) !important;
+    border: 1px solid var(--border) !important; border-radius: 999px !important;
+    padding: 0.35rem 0.2rem !important; box-shadow: none !important; transition: none !important;
+}
+.st-key-nav_area [data-testid="stButtonGroup"] button > div { min-width: 0 !important; }
+.st-key-nav_area [data-testid="stButtonGroup"] button p {
+    font-weight: 700 !important; white-space: nowrap !important; overflow: visible !important; text-overflow: clip !important;
+    font-size: clamp(0.62rem, 2.95vw, 0.9rem) !important; letter-spacing: -0.02em;
+}
+.st-key-nav_area button[data-testid="stBaseButton-segmented_controlActive"] {
+    background: var(--brown) !important; color: #ffffff !important; border-color: var(--brown) !important;
+}
+.st-key-nav_area button[data-testid="stBaseButton-segmented_controlActive"] * { color: #ffffff !important; }
+
 /* ---------- タブ: 平らな丸いピル ---------- */
 [data-baseweb="tab-list"] { gap: 6px !important; border-bottom: none !important; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display: none !important; }
@@ -463,7 +482,8 @@ hr { border-color: var(--border) !important; }
 /* ---------- 画面の切り替え (フェード)。タブを切り替えると中身がふわっと出る ---------- */
 /* transform を使うと下に固定した操作ボタン (sticky) などがずれるので、透明度だけを動かす */
 @keyframes pine-fade { from { opacity: 0; } to { opacity: 1; } }
-[data-baseweb="tab-panel"] { animation: pine-fade 0.22s ease-out; }
+[data-baseweb="tab-panel"],
+.st-key-page_input, .st-key-page_today, .st-key-page_past, .st-key-page_register { animation: pine-fade 0.22s ease-out; }
 
 /* ---------- 取り消し付きスナックバー (保存した直後、画面の下の操作ボタンのすぐ上に浮かせて出す) ---------- */
 /* 保存して空席にすると上の欄が縮んで画面の位置がずれるので、流れに置かず画面に固定する (下の部品も動かない) */
@@ -957,14 +977,82 @@ def _batch_read(names, keep_row=False):
     return out
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+# --- 表示用の読み込みの使い回し (2026-12-05〜 速くするため) ---
+# 以前は st.cache_data で、呼ぶたびに全データの複製を作っていた (1回の画面の更新で20回以上。データが多いと重い)。
+# 今は読み込んだ表を1か所 (_data_store) に置いて全端末で共通に使い、そこから作る表 (成績の整形・メンバー一覧など) も
+# 「どの読み込みから作ったか (ver)」と一緒に覚えておく (_memo)。読み直したら (ver が変われば) 作り直す。
+# ※ _fetch_all() が返す表は共有なので、書き換えないこと (書き換えるときは .copy() してから)。
+_READ_TTL = 60   # 秒。これより古ければ読み直す (以前の cache_data(ttl=60) と同じ)
+_SHEETS_SHOWN = [SHEET_SCORE, SHEET_MEMBER, SHEET_FEE, SHEET_CLOSE]
+
+
+@st.cache_resource(show_spinner=False)
+def _data_store():
+    import threading
+    return {"lock": threading.Lock(), "data": None, "time": 0.0, "ver": 0, "memo": {}}
+
+
 def _fetch_all():
-    """表示用: 成績・メンバー・集金記録をまとめて読む (60秒キャッシュ)"""
-    return _batch_read([SHEET_SCORE, SHEET_MEMBER, SHEET_FEE, SHEET_CLOSE])
+    """表示用: 成績・メンバー・集金記録・締めの記録をまとめて1回の通信で読む (60秒使い回す)"""
+    store = _data_store()
+    with store["lock"]:
+        if store["data"] is None or time.time() - store["time"] > _READ_TTL:
+            data = _batch_read(_SHEETS_SHOWN)
+            store["data"], store["time"] = data, time.time()
+            store["ver"] += 1
+            store["memo"] = {}
+        return store["data"]
 
 
 def clear_cache():
-    _fetch_all.clear()
+    """次の表示で読み直す (保存・修正のあとに呼ぶ)"""
+    store = _data_store()
+    with store["lock"]:
+        store["data"] = None
+        store["memo"] = {}
+
+
+def _memo(key, build):
+    """いま使っている読み込み結果から作る表を使い回す。読み直したら作り直す"""
+    _get_all_or_stop()
+    store = _data_store()
+    ver = store["ver"]
+    hit = store["memo"].get(key)
+    if hit is not None and hit[0] == ver:
+        return hit[1]
+    val = build()
+    if store["ver"] == ver:
+        store["memo"][key] = (ver, val)
+    return val
+
+
+def _patch_score_after_append(values, nos_before):
+    """
+    1回分を追記したあと、読み直さずに手元の成績の表へその行を足す (全データの読み直しを省いて速くする)。
+    追記の直前に読んだ GameNo の列 (nos_before) が手元の表と同じとき (= ほかの端末の追記・修正が無いとき) だけ。
+    違えば読み直す (clear_cache)。
+    """
+    store = _data_store()
+    with store["lock"]:
+        data = store["data"]
+        ok = data is not None and SHEET_SCORE in data and not data[SHEET_SCORE].empty
+        if ok:
+            df = data[SHEET_SCORE]
+            cached = pd.to_numeric(df["GameNo"], errors="coerce") if "GameNo" in df.columns else None
+            ok = (cached is not None and len(cached) == len(nos_before)
+                  and sorted(cached.dropna().astype(int)) == sorted(nos_before.dropna().astype(int)))
+        if not ok:
+            store["data"] = None
+            store["memo"] = {}
+            return
+        header = _header(SHEET_SCORE)
+        row = {h: ("" if v is None else str(v)) for h, v in zip(header, values)}
+        new = pd.DataFrame([[row.get(c, "") for c in df.columns]], columns=df.columns)
+        data = dict(data)
+        data[SHEET_SCORE] = pd.concat([df, new], ignore_index=True)
+        store["data"] = data
+        store["ver"] += 1
+        store["memo"] = {}
 
 
 def _get_all_or_stop():
@@ -1091,19 +1179,25 @@ def process_score_df(df, close_times=None):
 
 
 def load_close_times():
-    """1日締めの日時 {論理日付: 日時} (表示用、60秒キャッシュ)"""
-    return close_times_by_date(_get_all_or_stop()[SHEET_CLOSE])
+    """1日締めの日時 {論理日付: 日時} (表示用、使い回す)"""
+    return _memo("close_times", lambda: close_times_by_date(_get_all_or_stop()[SHEET_CLOSE]))
 
 
 def load_score_data():
-    processed = process_score_df(_get_all_or_stop()[SHEET_SCORE], load_close_times())
+    """整形した成績の表 (表示用)。整形は読み込みごとに1回だけ行い、複製を返す (呼んだ側が書き換えてもよいように)"""
+    processed = _memo("score", lambda: process_score_df(_get_all_or_stop()[SHEET_SCORE], load_close_times()))
     if processed is None:
         clear_cache()
-        processed = process_score_df(_get_all_or_stop()[SHEET_SCORE], load_close_times())
+        processed = _memo("score", lambda: process_score_df(_get_all_or_stop()[SHEET_SCORE], load_close_times()))
     if processed is None:
         st.error("スプレッドシートの列名が想定と異なります。管理者に連絡してください。")
         st.stop()
-    return processed
+    return processed.copy()
+
+
+def load_last_played_types():
+    """各プレイヤーが最後の対局で使ったタイプ (使い回す)"""
+    return _memo("last_types", lambda: get_last_played_types(load_score_data()))
 
 _ZEN2HAN = str.maketrans("ＡＢＣＳａｂｃｓ０１２３４５６７８９", "ABCSabcs0123456789")
 
@@ -1158,9 +1252,14 @@ def _guess_type_from_name(name):
 
 def load_members():
     """
-    メンバー一覧と、メンバーシートに書かれたタイプ (正規化済み) を取得。
+    メンバー一覧と、メンバーシートに書かれたタイプ (正規化済み) を取得 (使い回す。複製を返す)。
     Returns: (names: list, member_type: dict 名前→タイプ。タイプ欄が空・読めない人は入らない)
     """
+    names, member_type = _memo("members", _load_members_build)
+    return list(names), dict(member_type)
+
+
+def _load_members_build():
     df = _get_all_or_stop()[SHEET_MEMBER]
     if df.empty or "名前" not in df.columns:
         return [], {}
@@ -1232,6 +1331,7 @@ def _append(name, row_dict, cols):
     values = [row_dict.get(h, "") for h in header]
     _with_retry(lambda: ws.append_row(values, value_input_option="USER_ENTERED", table_range="A1"),
                 write=True)
+    return values
 
 
 def append_score_row(row_dict):
@@ -1250,8 +1350,9 @@ def append_score_row(row_dict):
         game_no = int(nos.max()) + 1 if nos.notna().any() else 1
         new_row = dict(row_dict)
         new_row["GameNo"] = game_no
-        _append(SHEET_SCORE, new_row, EXPECTED_COLS)
-        clear_cache()
+        values = _append(SHEET_SCORE, new_row, EXPECTED_COLS)
+        # 全データを読み直さず、手元の表に足すだけにする (ほかの端末の変更があったときは読み直す)
+        _patch_score_after_append(values, nos)
         return True, game_no, None
     except Exception as e:
         return False, None, f"{type(e).__name__}: {e}"
@@ -1336,7 +1437,7 @@ def _clean_fee_df(df):
 
 def load_fee_collections():
     """集金記録 (表示用、60秒キャッシュ)。シートがまだ無ければ空。"""
-    return _clean_fee_df(_get_all_or_stop()[SHEET_FEE])
+    return _memo("fees", lambda: _clean_fee_df(_get_all_or_stop()[SHEET_FEE])).copy()
 
 
 def _read_score_and_fee_fresh():
@@ -1447,7 +1548,7 @@ def _clean_close_df(df):
 
 def load_closings():
     """締めの記録 (表示用、60秒キャッシュ)。シートがまだ無ければ空。"""
-    return _clean_close_df(_get_all_or_stop()[SHEET_CLOSE])
+    return _memo("closings", lambda: _clean_close_df(_get_all_or_stop()[SHEET_CLOSE])).copy()
 
 
 def get_day_closings(closings, target_date):
@@ -2372,7 +2473,7 @@ def page_input():
     with st.spinner("データ読込中..."):
         df_all = load_score_data()
         member_names, member_type = load_members()
-    last_types = get_last_played_types(df_all)
+    last_types = load_last_played_types()
 
     if not member_names:
         st.warning("メンバーが登録されていません。管理画面から先にメンバー登録をしてください。")
@@ -3432,6 +3533,27 @@ def page_register():
 # ==========================================
 # 9. メイン
 # ==========================================
+NAV_PAGES = ["成績を付ける", "今日の着順表", "過去の着順表", "新規登録"]
+# 画面を切り替えて戻ってきても、入れかけの内容 (着順・タイプ・ゲーム代バック・直す欄・新規登録の名前など) を残す。
+# Streamlit は画面に出ていない入力欄の値を捨てるので、毎回「自分の値を入れ直す」ことで残す。
+# ボタンのキーは入れ直せない (エラーになる) ので、入力欄のキーだけ。
+_KEEP_KEY = re.compile(r"^(rank_|memo_|sel_type_|fix_\d+_(memo|reason|type_)|reg_name$|reg_type$|reg_similar_ok$|past_date_select$)")
+
+
+def _nav_keep():
+    """選んでいる画面をもう一度押すと選択が外れるので、そのときは元の画面のままにする"""
+    ss = st.session_state
+    if ss.get("nav_page") not in NAV_PAGES:
+        ss["nav_page"] = ss.get("nav_last", NAV_PAGES[0])
+
+
+def _keep_inputs():
+    ss = st.session_state
+    for k in list(ss.keys()):
+        if isinstance(k, str) and _KEEP_KEY.match(k):
+            ss[k] = ss[k]
+
+
 def main():
     st.markdown(
         f'<div class="brand-bar"><span>ぱいんりばー 成績入力</span>'
@@ -3439,15 +3561,27 @@ def main():
         unsafe_allow_html=True
     )
 
-    tab_input, tab_today, tab_past, tab_reg = st.tabs(["成績を付ける", "今日の着順表", "過去の着順表", "新規登録"])
-    with tab_input:
+    # 画面の切り替え (2026-12-05〜)。以前の st.tabs は、見ていない画面 (今日の着順表・過去の着順表・新規登録) も
+    # 名前を選ぶたび・保存するたびに毎回すべて作り直していて遅かった。今は選んでいる画面だけを作る。
+    ss = st.session_state
+    _keep_inputs()
+    ss.setdefault("nav_last", NAV_PAGES[0])
+    if ss.get("nav_page") not in NAV_PAGES:
+        ss["nav_page"] = ss["nav_last"]
+    with st.container(key="nav_area"):
+        page = st.segmented_control("画面", NAV_PAGES, key="nav_page", on_change=_nav_keep,
+                                    label_visibility="collapsed", width="stretch") or ss["nav_last"]
+    ss["nav_last"] = page
+    if page == "成績を付ける":
         with st.container(key="page_input"):
             page_input()
-    with tab_today:
-        page_today()
-    with tab_past:
-        page_past()
-    with tab_reg:
+    elif page == "今日の着順表":
+        with st.container(key="page_today"):
+            page_today()
+    elif page == "過去の着順表":
+        with st.container(key="page_past"):
+            page_past()
+    else:
         with st.container(key="page_register"):
             page_register()
 

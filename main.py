@@ -3611,16 +3611,10 @@ def get_player_rating_history(target_name, last_n=10):
 
 
 @_memo_by_data
-def get_player_top5_rankings(target_name, top_n=5, min_games=30):
+def _top5_all_stats():
     """
-    指定プレイヤーがTOP N (デフォルト5位以内) にランクインしている全ランキング項目を返す。
-    Returns: list of dict {
-        "ランキング項目名",
-        "順位",
-        "値" (整形済み文字列),
-        "総エントリ数",
-        "カテゴリ": "guest" or "staff",
-    }
+    get_player_top5_rankings 用の「全プレイヤーの成績の表」。プレイヤーによらないので1回だけ計算して使い回す
+    (以前は名前を選ぶたびに全員分を計算し直していた。2026-12-05〜)。データが無ければ None。
     """
     df = load_score_data_effective()
     if df is None or df.empty:
@@ -3779,6 +3773,25 @@ def get_player_top5_rankings(target_name, top_n=5, min_games=30):
     if df_rating is not None and not df_rating.empty:
         df_r_slim = df_rating[["名前", "レート", "対局数", "段位Index", "段位pt"]].rename(columns={"名前": "name"})
         stats = stats.merge(df_r_slim, on="name", how="left")
+
+    return stats
+
+
+@_memo_by_data
+def get_player_top5_rankings(target_name, top_n=5, min_games=30):
+    """
+    指定プレイヤーがTOP N (デフォルト5位以内) にランクインしている全ランキング項目を返す。
+    Returns: list of dict {
+        "ランキング項目名",
+        "順位",
+        "値" (整形済み文字列),
+        "総エントリ数",
+        "カテゴリ": "guest" or "staff",
+    }
+    """
+    stats = _top5_all_stats()
+    if stats is None:
+        return None
 
     # --- 対象プレイヤーがどのランキングに入っているかを判定 ---
     # 対象プレイヤーの正規化名 (末尾のsを保持したまま)
@@ -7657,9 +7670,10 @@ def _is_staff_name(name):
     return str(name).strip().lower().endswith("s")
 
 
+@_memo_by_data
 def _monthly_ranks_by_name():
     """
-    対局データから「名前 × 年月(営業日の月)」ごとの着順の回数を数える。
+    対局データから「名前 × 年月(営業日の月)」ごとの着順の回数を数える (データが同じ間は使い回す)。
     Returns: DataFrame [名前, 年月, 1着, 2着, 3着]
     """
     cols = ["名前", "年月", "1着", "2着", "3着"]
