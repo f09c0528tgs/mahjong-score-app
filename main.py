@@ -2052,6 +2052,7 @@ SHEET_LOG = "logs"
 SHEET_PROFIT = "daily_profits"
 SHEET_PENDING = "pending_buffer"  # 仮保存データ用の専用シート
 SHEET_RATING = "ratings"  # レーティング/段位データ
+SHEET_CLOSE = "day_closings"  # 1日締めの記録 (入力アプリが書く。メインアプリは論理日付を決めるのに読むだけ)
 SHEET_PLAYER_PROFIT = "player_profits"  # 個人別・月別の収支pt
 
 # 個人収支シートの列
@@ -2089,7 +2090,7 @@ def get_conn():
 # 値の変換は st.connection (gspread_dataframe.get_as_dataframe) と同じにしてあるので、型は今までどおり。
 # サービスアカウント以外の設定や通信エラーのときは、今までの conn.read に自動で戻る。
 # 書き込みと保存直前の読み込み (fetch_data_fresh) は今までどおり st.connection を使う。
-_BATCH_SHEETS = [SHEET_SCORE, SHEET_MEMBER, SHEET_PENDING, SHEET_PLAYER_PROFIT, SHEET_PROFIT]
+_BATCH_SHEETS = [SHEET_SCORE, SHEET_MEMBER, SHEET_PENDING, SHEET_PLAYER_PROFIT, SHEET_PROFIT, SHEET_CLOSE]
 _READ_TTL = 60
 
 
@@ -2381,7 +2382,112 @@ def parse_datetime_mixed(s):
         return pd.Series([pd.to_datetime(x, errors="coerce") for x in s], index=s.index)
 
 
-def process_score_df(df):
+# --- 論理日付 (営業日) の決め方 ---
+# 営業日は朝9時で切り替わる。ただし前の日の「1日締め」がまだなら、9:00〜12:00 の対局は前の日のまま。
+# (例: 12/4 8:55 と 9:10 に終わった対局は、1日締めの前ならどちらも 12/3 の対局)
+# 締めを押し忘れても、12:00 を過ぎた対局は新しい日になる。前の日に対局が無ければ持ち越さない。
+# 1日締めの日時より後に終わった対局は新しい日。
+# ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じものがある。片方を直したらもう片方も直すこと。
+LOGICAL_DAY_HOUR = 9      # 営業日の切り替え時刻
+LOGICAL_CARRY_HOURS = 3   # 1日締めの前なら、切り替えから何時間までの対局を前の日に入れるか (9:00〜12:00)
+CLOSE_DAY_KIND = "1日締め"
+
+
+def close_times_by_date(df_close):
+    """day_closings の表から {論理日付(date): 1日締めの日時} を作る。同じ日が2つあれば早い方"""
+    out = {}
+    if df_close is None or len(df_close) == 0:
+        return out
+    d = df_close.copy()
+    d.columns = d.columns.astype(str).str.strip()
+    if not {"日時", "論理日付", "種類"} <= set(d.columns):
+        return out
+    d = d[d["種類"].fillna("").astype(str).str.strip() == CLOSE_DAY_KIND]
+    if d.empty:
+        return out
+    dates = pd.to_datetime(d["論理日付"].astype(str).str.strip().str.lstrip("'"), errors="coerce")
+    times = parse_datetime_mixed(d["日時"].astype(str).str.strip())
+    for ld, t in zip(dates, times):
+        if pd.isna(ld) or pd.isna(t):
+            continue
+        k = ld.date()
+        if k not in out or t < out[k]:
+            out[k] = t
+    return out
+
+
+def _carry_info(dt_objs):
+    """(切り替え前の日付, 持ち越し候補か, 対局のあった日の集合)"""
+    shifted = pd.Series(pd.to_datetime(dt_objs, errors="coerce")) - timedelta(hours=LOGICAL_DAY_HOUR)
+    base = shifted.dt.date.tolist()
+    carry = (shifted.dt.hour < LOGICAL_CARRY_HOURS).fillna(False).tolist()
+    open_days = {b for b, c in zip(base, carry) if not c and b is not None and not pd.isna(b)}
+    return base, carry, open_days
+
+
+def _carried_date(t, base, open_days, close_times):
+    """持ち越し候補の対局 (日時 t) の論理日付"""
+    prev = base - timedelta(days=1)
+    if prev not in open_days:
+        return base
+    ct = close_times.get(prev)
+    if ct is not None and ct <= t:
+        return base
+    return prev
+
+
+def compute_logical_dates(dt_objs, close_times):
+    """日時Obj の列から論理日付の列 (date) を作る。close_times は close_times_by_date() の結果"""
+    close_times = close_times or {}
+    base, carry, open_days = _carry_info(dt_objs)
+    times = list(dt_objs)
+    out = [(_carried_date(t, b, open_days, close_times) if c else b)
+           for t, b, c in zip(times, base, carry)]
+    return pd.Series(out, index=dt_objs.index, dtype=object)
+
+
+def logical_date_at(t, dt_objs, close_times):
+    """時刻 t (JST, タイムゾーン無し) の論理日付。dt_objs は今までの対局の日時Obj"""
+    t = pd.Timestamp(t)
+    shifted = t - timedelta(hours=LOGICAL_DAY_HOUR)
+    base = shifted.date()
+    if shifted.hour >= LOGICAL_CARRY_HOURS:
+        return base
+    if dt_objs is None or len(dt_objs) == 0:
+        return base
+    _, _, open_days = _carry_info(dt_objs)
+    return _carried_date(t, base, open_days, close_times or {})
+
+
+def load_close_times(fresh=False):
+    """1日締めの日時 {論理日付: 日時}。day_closings シートがまだ無い・読めないときは空 (= 9時で切り替え)"""
+    try:
+        if fresh:
+            df = fetch_data_fresh(get_conn(), SHEET_CLOSE)
+        else:
+            got = _get_batch()
+            if got is not None:
+                df = got[1].get(SHEET_CLOSE)
+            else:
+                df = fetch_data_cached(get_conn(), SHEET_CLOSE)
+        return close_times_by_date(df)
+    except Exception:
+        return {}
+
+
+def get_today_logical_date(df=None):
+    """今の論理日付。9時を過ぎても、前の日の1日締めがまだなら12時までは前の日"""
+    now = datetime.now(timezone(timedelta(hours=9))).replace(tzinfo=None)
+    if df is None:
+        df = load_score_data()
+    dts = df["日時Obj"] if df is not None and "日時Obj" in df.columns else None
+    return logical_date_at(now, dts, load_close_times())
+
+
+def process_score_df(df, close_times=None):
+    """close_times: close_times_by_date() の結果。省略すると表示用の読み込みから取る"""
+    if close_times is None:
+        close_times = load_close_times()
     if df.empty:
         return pd.DataFrame(columns=EXPECTED_COLS)
     df.columns = df.columns.astype(str).str.strip()
@@ -2395,7 +2501,7 @@ def process_score_df(df):
     if "日時" in df.columns:
         df["日時Obj"] = parse_datetime_mixed(df["日時"])
         df["日時Obj"] = df["日時Obj"].fillna(pd.Timestamp("1900-01-01"))
-        df["論理日付"] = (df["日時Obj"] - timedelta(hours=9)).dt.date
+        df["論理日付"] = compute_logical_dates(df["日時Obj"], close_times)
         # 同じ日時の局 (セットごとにまとめて同じ時刻で入れた分など) は GameNo (入力順) で並べる
         _keys = ["論理日付", "TableNo", "日時Obj"] + (["GameNo"] if "GameNo" in df.columns else [])
         df = df.sort_values(_keys, kind="stable")
@@ -2452,7 +2558,7 @@ def load_score_data_fresh():
     except Exception as e:
         st.error(f"データの読み込みに失敗しました: {e}")
         st.stop()
-    processed_df = process_score_df(df)
+    processed_df = process_score_df(df, load_close_times(fresh=True))
     if processed_df is None:
         st.error("⚠️ 保存エラー: 最新のスプレッドシート形式が不正です。保存を中止しました。")
         st.stop()
@@ -5161,7 +5267,7 @@ def name_picker(label, names, state_key, placeholder="名前を選択", clear_la
     if ss.get(state_key) not in known:
         ss[state_key] = None
     value = ss[state_key]
-    today = (datetime.now(timezone(timedelta(hours=9))) - timedelta(hours=9)).date()
+    today = get_today_logical_date()
     info = _name_sheet_info(today)
     _name_sheet(
         key=comp_key, on_picked_change=_on_pick,
@@ -5204,9 +5310,7 @@ def render_today_quick_stats():
         )
         return
 
-    JST = timezone(timedelta(hours=9), 'JST')
-    current_dt = datetime.now(JST)
-    today_logical = (current_dt - timedelta(hours=9)).date()
+    today_logical = get_today_logical_date(df)
     mask = df["論理日付"].apply(lambda x: x == today_logical if pd.notnull(x) else False)
     df_today = df[mask]
 

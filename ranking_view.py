@@ -970,7 +970,85 @@ def parse_datetime_mixed(s):
         return pd.Series([pd.to_datetime(x, errors="coerce") for x in s], index=s.index)
 
 
-def process_score_df(df):
+# --- 論理日付 (営業日) の決め方 ---
+# 営業日は朝9時で切り替わる。ただし前の日の「1日締め」がまだなら、9:00〜12:00 の対局は前の日のまま。
+# (例: 12/4 8:55 と 9:10 に終わった対局は、1日締めの前ならどちらも 12/3 の対局)
+# 締めを押し忘れても、12:00 を過ぎた対局は新しい日になる。前の日に対局が無ければ持ち越さない。
+# 1日締めの日時より後に終わった対局は新しい日。
+# ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じものがある。片方を直したらもう片方も直すこと。
+LOGICAL_DAY_HOUR = 9      # 営業日の切り替え時刻
+LOGICAL_CARRY_HOURS = 3   # 1日締めの前なら、切り替えから何時間までの対局を前の日に入れるか (9:00〜12:00)
+CLOSE_DAY_KIND = "1日締め"
+
+
+def close_times_by_date(df_close):
+    """day_closings の表から {論理日付(date): 1日締めの日時} を作る。同じ日が2つあれば早い方"""
+    out = {}
+    if df_close is None or len(df_close) == 0:
+        return out
+    d = df_close.copy()
+    d.columns = d.columns.astype(str).str.strip()
+    if not {"日時", "論理日付", "種類"} <= set(d.columns):
+        return out
+    d = d[d["種類"].fillna("").astype(str).str.strip() == CLOSE_DAY_KIND]
+    if d.empty:
+        return out
+    dates = pd.to_datetime(d["論理日付"].astype(str).str.strip().str.lstrip("'"), errors="coerce")
+    times = parse_datetime_mixed(d["日時"].astype(str).str.strip())
+    for ld, t in zip(dates, times):
+        if pd.isna(ld) or pd.isna(t):
+            continue
+        k = ld.date()
+        if k not in out or t < out[k]:
+            out[k] = t
+    return out
+
+
+def _carry_info(dt_objs):
+    """(切り替え前の日付, 持ち越し候補か, 対局のあった日の集合)"""
+    shifted = pd.Series(pd.to_datetime(dt_objs, errors="coerce")) - timedelta(hours=LOGICAL_DAY_HOUR)
+    base = shifted.dt.date.tolist()
+    carry = (shifted.dt.hour < LOGICAL_CARRY_HOURS).fillna(False).tolist()
+    open_days = {b for b, c in zip(base, carry) if not c and b is not None and not pd.isna(b)}
+    return base, carry, open_days
+
+
+def _carried_date(t, base, open_days, close_times):
+    """持ち越し候補の対局 (日時 t) の論理日付"""
+    prev = base - timedelta(days=1)
+    if prev not in open_days:
+        return base
+    ct = close_times.get(prev)
+    if ct is not None and ct <= t:
+        return base
+    return prev
+
+
+def compute_logical_dates(dt_objs, close_times):
+    """日時Obj の列から論理日付の列 (date) を作る。close_times は close_times_by_date() の結果"""
+    close_times = close_times or {}
+    base, carry, open_days = _carry_info(dt_objs)
+    times = list(dt_objs)
+    out = [(_carried_date(t, b, open_days, close_times) if c else b)
+           for t, b, c in zip(times, base, carry)]
+    return pd.Series(out, index=dt_objs.index, dtype=object)
+
+
+def logical_date_at(t, dt_objs, close_times):
+    """時刻 t (JST, タイムゾーン無し) の論理日付。dt_objs は今までの対局の日時Obj"""
+    t = pd.Timestamp(t)
+    shifted = t - timedelta(hours=LOGICAL_DAY_HOUR)
+    base = shifted.date()
+    if shifted.hour >= LOGICAL_CARRY_HOURS:
+        return base
+    if dt_objs is None or len(dt_objs) == 0:
+        return base
+    _, _, open_days = _carry_info(dt_objs)
+    return _carried_date(t, base, open_days, close_times or {})
+
+
+def process_score_df(df, close_times=None):
+    """close_times: close_times_by_date() の結果 (1日締めの日時。論理日付を決めるのに使う)"""
     if df is None or df.empty:
         return pd.DataFrame(columns=EXPECTED_COLS + ["日時Obj", "論理日付"])
     df = df.copy()
@@ -985,15 +1063,20 @@ def process_score_df(df):
     if "日時" in df.columns:
         df["日時Obj"] = parse_datetime_mixed(df["日時"])
         df["日時Obj"] = df["日時Obj"].fillna(pd.Timestamp("1900-01-01"))
-        df["論理日付"] = (df["日時Obj"] - timedelta(hours=9)).dt.date
+        df["論理日付"] = compute_logical_dates(df["日時Obj"], close_times)
     return df
 
 
+def load_close_times():
+    """1日締めの日時 {論理日付: 日時} (表示用、60秒キャッシュ)"""
+    return close_times_by_date(_get_all_or_stop()[SHEET_CLOSE])
+
+
 def load_score_data():
-    processed = process_score_df(_get_all_or_stop()[SHEET_SCORE])
+    processed = process_score_df(_get_all_or_stop()[SHEET_SCORE], load_close_times())
     if processed is None:
         clear_cache()
-        processed = process_score_df(_get_all_or_stop()[SHEET_SCORE])
+        processed = process_score_df(_get_all_or_stop()[SHEET_SCORE], load_close_times())
     if processed is None:
         st.error("スプレッドシートの列名が想定と異なります。管理者に連絡してください。")
         st.stop()
@@ -1236,11 +1319,12 @@ def load_fee_collections():
 def _read_score_and_fee_fresh():
     """保存直前用: 成績と集金記録を最新で (1回の通信で) 読む。fee には _row (シート上の行番号) が付く"""
     _sheet_titles(refresh=True)   # 他端末で fee_collections が作られていても拾えるように
-    got = _batch_read([SHEET_SCORE, SHEET_FEE], keep_row=True)
-    df_score = process_score_df(got[SHEET_SCORE].drop(columns="_row", errors="ignore"))
+    got = _batch_read([SHEET_SCORE, SHEET_FEE, SHEET_CLOSE], keep_row=True)
+    close_times = close_times_by_date(got[SHEET_CLOSE])
+    df_score = process_score_df(got[SHEET_SCORE].drop(columns="_row", errors="ignore"), close_times)
     if df_score is None:
         raise RuntimeError("成績シートの列名が想定と異なります")
-    return df_score, _clean_fee_df(got[SHEET_FEE])
+    return df_score, _clean_fee_df(got[SHEET_FEE]), close_times
 
 
 def _ensure_sheet(name, cols):
@@ -1279,8 +1363,8 @@ def collect_game_fee(table_no):
     Returns: (ok, message, fee_info or None)
     """
     try:
-        df_score, fees = _read_score_and_fee_fresh()
-        df_open = get_open_section_games(df_score, fees, table_no, get_today_logical_date())
+        df_score, fees, close_times = _read_score_and_fee_fresh()
+        df_open = get_open_section_games(df_score, fees, table_no, get_today_logical_date(df_score, close_times))
         if df_open.empty:
             return False, "前回の集金のあとの対局がありません", None
         info = calc_game_fee(df_open)
@@ -1302,7 +1386,7 @@ def collect_game_fee(table_no):
 def undo_last_fee_collection(table_no, target_date):
     """指定卓の、指定日の最後の集金 (区切り) を1行削除して取り消す。対局データには触らない。"""
     try:
-        df_score, fees = _read_score_and_fee_fresh()
+        df_score, fees, _ = _read_score_and_fee_fresh()
         day_nos = set(df_score.loc[(df_score["論理日付"] == target_date)
                                    & (df_score["TableNo"] == int(table_no)), "GameNo"])
         cand = fees[(fees["TableNo"] == int(table_no)) & fees["LastGameNo"].isin(day_nos)]
@@ -1377,10 +1461,11 @@ def _read_score_and_close_fresh():
     """保存直前用: 成績と締めの記録を最新で読む。締めには _row (シート上の行番号) が付く"""
     _sheet_titles(refresh=True)
     got = _batch_read([SHEET_SCORE, SHEET_CLOSE], keep_row=True)
-    df_score = process_score_df(got[SHEET_SCORE].drop(columns="_row", errors="ignore"))
+    close_times = close_times_by_date(got[SHEET_CLOSE])
+    df_score = process_score_df(got[SHEET_SCORE].drop(columns="_row", errors="ignore"), close_times)
     if df_score is None:
         raise RuntimeError("成績シートの列名が想定と異なります")
-    return df_score, _clean_close_df(got[SHEET_CLOSE])
+    return df_score, _clean_close_df(got[SHEET_CLOSE]), close_times
 
 
 def do_closing(kind):
@@ -1390,8 +1475,8 @@ def do_closing(kind):
     Returns: (ok, message, counts or None)
     """
     try:
-        today = get_today_logical_date()
-        df_score, closings = _read_score_and_close_fresh()
+        df_score, closings, close_times = _read_score_and_close_fresh()
+        today = get_today_logical_date(df_score, close_times)
         done = get_day_closings(closings, today)
         if kind in done:
             return False, f"今日の{kind}はもう済んでいます（ほかの端末で押された可能性があります）", None
@@ -1422,7 +1507,7 @@ def do_closing(kind):
 def undo_closing(kind, target_date):
     """指定日の締めを1行削除して取り消す。対局データには触らない。"""
     try:
-        _, closings = _read_score_and_close_fresh()
+        _, closings, _ = _read_score_and_close_fresh()
         cand = closings[(closings["論理日付"] == target_date) & (closings["種類"] == kind)]
         if cand.empty:
             return False, "取り消せる締めがありません"
@@ -1438,8 +1523,17 @@ def undo_closing(kind, target_date):
 # ==========================================
 # 4. 日付・集計ヘルパー
 # ==========================================
-def get_today_logical_date():
-    return (now_jst() - timedelta(hours=9)).date()
+def get_today_logical_date(df_score=None, close_times=None):
+    """
+    今の論理日付 (営業日)。9時を過ぎても、前の日の1日締めがまだなら12時までは前の日 (compute_logical_dates と同じ決まり)。
+    df_score / close_times を渡さなければ表示用 (60秒キャッシュ) のデータを使う。
+    """
+    if df_score is None:
+        df_score = load_score_data()
+    if close_times is None:
+        close_times = load_close_times()
+    dts = df_score["日時Obj"] if "日時Obj" in df_score.columns else None
+    return logical_date_at(now_jst(), dts, close_times)
 
 def get_games_by_date(df, target_date):
     """指定した論理日付の対局を返す (卓・SetNo・GameNo順)"""
@@ -2223,7 +2317,7 @@ def page_input():
     save_request = ss.pop("save_request", None)   # この実行で保存するか ("next" / "reset")
     save_notice = ss.pop("save_notice", None)     # 直前の保存ができなかったときのお知らせ
 
-    today = get_today_logical_date()
+    today = get_today_logical_date(df_all)
     fees = load_fee_collections()
     df_today = get_games_by_date(df_all, today)
     tstat = get_table_status(df_today, fees, today)
@@ -3077,7 +3171,7 @@ def render_closing_section(df_day, closings, target_date, editable=True):
 def page_today():
     st.title("今日の着順表")
     today = get_today_logical_date()
-    st.caption(f"論理日付: **{today.strftime('%Y年%m月%d日')}** (午前9時までは前日扱い)")
+    st.caption(f"論理日付: **{today.strftime('%Y年%m月%d日')}** (午前9時まで、または1日締めの前なら正午までは前日扱い)")
 
     with st.spinner("データ読込中..."):
         df = load_score_data()
