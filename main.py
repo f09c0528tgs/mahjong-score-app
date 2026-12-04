@@ -4750,12 +4750,13 @@ def render_paper_sheet(df):
         st.info("データがありません")
         return
 
-    groups = df.groupby(["TableNo", "SetNo"])
+    # 卓ごとに1つの表 (セットの表示は 2026-12-05 にやめた。SetNo の列は残っている)
+    groups = df.groupby("TableNo")
     sorted_keys = sorted(groups.groups.keys())
 
     for key in sorted_keys:
-        table_no, set_no = key
-        subset = groups.get_group(key).sort_values("DailyNo")
+        table_no = key
+        subset = groups.get_group(key).sort_values(["論理日付", "DailyNo"] if "論理日付" in df.columns else "DailyNo")
         if subset.empty: continue
 
         fee, stats = calculate_set_summary(subset)
@@ -4764,7 +4765,7 @@ def render_paper_sheet(df):
         <table class="score-sheet">
             <thead>
                 <tr class="set-header">
-                    <td colspan="6">📄 第 {int(set_no)} セット &nbsp;<span style="font-size:12px;color:#56605a;font-weight:400;">卓 {int(table_no)}</span></td>
+                    <td colspan="6">📄 {int(table_no)}卓</td>
                 </tr>
                 <tr>
                     <th style="width:5%">No</th>
@@ -6397,7 +6398,7 @@ def page_edit():
     st.markdown(f"""
     <div class="input-status-bar">
         <span class="isb-main">📝 編集中: No.{row['GameNo']}（{row['TableNo']}卓 この日の{row['DailyNo']}回目）</span>
-        <span class="isb-sub">{status_badge} ／ 卓: {row['TableNo']} ／ セット: {row['SetNo']} ／ 時刻: {pd.to_datetime(row['日時']).strftime('%H:%M') if row['日時'] else '-'}</span>
+        <span class="isb-sub">{status_badge} ／ 卓: {row['TableNo']} ／ 時刻: {pd.to_datetime(row['日時']).strftime('%H:%M') if row['日時'] else '-'}</span>
     </div>
     """, unsafe_allow_html=True)
 
@@ -6478,7 +6479,7 @@ def page_edit():
                 st.rerun()
 
         elif submit_delete:
-            del_info = f"{row['日時']} {row['TableNo']}卓 Set{row['SetNo']} 理由: {edit_reason}"
+            del_info = f"{row['日時']} {row['TableNo']}卓 理由: {edit_reason}"
             buffer_delete(edit_id, info=del_info)
             st.session_state["success_msg"] = f"🗑 削除を一時保存しました — 未保存: {pending_count()}件"
             st.session_state["page"] = st.session_state.get("edit_return_page", "home")
