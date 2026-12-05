@@ -3994,13 +3994,21 @@ def _is_num_col(series):
     return bool(vals) and all(_NUMLIKE_RE.match(x) for x in vals)
 
 
+def _is_name_col(c):
+    """名前の列か (ランキングの「名前」、対戦データの「対戦相手」、成績の「Aさん」など)。かっこの中を出さない列"""
+    c = str(c)
+    return ("名前" in c or "プレイヤー" in c or "相手" in c or bool(re.fullmatch(r"[ABC]さん", c)))
+
+
 def _table_html(df):
     num = {c: _is_num_col(df[c]) for c in df.columns}
+    name_col = {c: (not num[c]) and _is_name_col(c) for c in df.columns}
     head = "".join(f'<th>{html_escape(str(c))}</th>' for c in df.columns)
     body = []
     for row in df.itertuples(index=False, name=None):
         tds = "".join(
-            f'<td class="{"num" if num[c] else "txt"}">{_table_cell(v)}</td>'
+            f'<td class="{"num" if num[c] else "txt"}">'
+            f'{html_escape(display_name(v)) if name_col[c] and isinstance(v, str) else _table_cell(v)}</td>'
             for c, v in zip(df.columns, row))
         body.append(f"<tr>{tds}</tr>")
     return f'<table class="fit-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
@@ -5013,7 +5021,7 @@ def render_recent_rating_history(player_name, last_n=10):
     """指定プレイヤーの直近N戦のレーティング変動履歴を表示"""
     history = get_player_rating_history(player_name, last_n=last_n)
     if not history:
-        st.info(f"「{player_name}」の対局履歴がありません")
+        st.info(f"「{display_name(player_name)}」の対局履歴がありません")
         return
 
     n = len(history)
@@ -5114,7 +5122,7 @@ def render_recent_rating_history(player_name, last_n=10):
             opp_parts.append(
                 f'<span style="display:block;">'
                 f'<span style="color:{opp_rank_color};">{opp_rank_emoji}</span> '
-                f'<span style="font-weight:600;">{opp["名前"]}</span> '
+                f'<span style="font-weight:600;">{html_escape(display_name(opp["名前"]))}</span> '
                 f'<span style="color:var(--text-muted);font-size:0.8rem;">(R{opp["レート"]:.0f})</span>'
                 f'</span>'
             )
@@ -5248,8 +5256,9 @@ def player_input_row_dynamic(label, member_list, def_n, def_t, def_r, available_
         idx_val = get_idx_in_list(member_list, def_n) if def_n else None
         k_name = f"n_{label}{key_suffix}"
         k_type = f"t_{label}{key_suffix}"
+        _disp = display_names(member_list)   # かっこの中 (読みがな) は出さない
         name = st.selectbox(
-            "プレイヤー", member_list, index=idx_val, key=k_name,
+            "プレイヤー", member_list, index=idx_val, key=k_name, format_func=lambda n: _disp.get(n, n),
             on_change=update_type_by_name if type_map else None,
             args=(k_name, k_type, type_map) if type_map else None,
             placeholder="名前を選択"
@@ -5337,7 +5346,7 @@ def name_picker(label, names, state_key, placeholder="名前を選択", clear_la
     info = _name_sheet_info(today)
     _name_sheet(
         key=comp_key, on_picked_change=_on_pick,
-        data={"label": label, "title": "名前を選ぶ", "value": value, "names": names,
+        data={"label": label, "title": "名前を選ぶ", "value": value, "names": names, "disp": display_names(names),
               "types": {n: info["types"].get(n) or _guess_type_from_name(n) for n in names},
               "tabs": [{"type": t, "label": l} for t, l in (NAME_SHEET_TABS if by_type else NAME_SHEET_TABS[:1])],
               "recent": [n for n in info["recent"] if n in known],
@@ -5509,10 +5518,10 @@ def page_personal():
             top5_items = get_player_top5_rankings(selected_player, top_n=5, min_games=30)
 
         if top5_items is None or len(top5_items) == 0:
-            st.info(f"「{selected_player}」さんがTOP5にランクインしている項目はありません(規定打数30戦以上)")
+            st.info(f"「{display_name(selected_player)}」さんがTOP5にランクインしている項目はありません(規定打数30戦以上)")
         else:
             cat_label = "スタッフ" if top5_items[0]["カテゴリ"] == "staff" else "お客さん"
-            st.caption(f"「{selected_player}」さんが**{cat_label}**部門で上位5位以内にランクインしている項目です (規定打数30戦以上)")
+            st.caption(f"「{display_name(selected_player)}」さんが**{cat_label}**部門で上位5位以内にランクインしている項目です (規定打数30戦以上)")
 
             # 順位でソート (1位が上)
             top5_items_sorted = sorted(top5_items, key=lambda x: (x["順位"], x["項目"]))
@@ -5574,7 +5583,7 @@ def page_personal():
     ]
 
     if df_player.empty:
-        st.warning(f"「{selected_player}」さんの対局データはありません")
+        st.warning(f"「{display_name(selected_player)}」さんの対局データはありません")
         return
 
     df_player = df_player.copy()
@@ -5606,7 +5615,7 @@ def page_personal():
         return
 
     period_label = selected_month_label if selected_month_label != "全期間" else "全期間"
-    section_title("📊", f"{selected_player} さん — {period_label}")
+    section_title("📊", f"{display_name(selected_player)} さん — {period_label}")
 
     ranks = []
     played_dates = set()
@@ -6422,7 +6431,7 @@ def page_personal():
                     df_mem.at[idx, "最大飜数詳細"] = new_detail
                     df_mem.at[idx, "最大飜数記録日"] = new_date_val
                     save_member_data(df_mem)
-                    st.success(f"✅ {selected_player}さんの記録を更新しました！")
+                    st.success(f"✅ {display_name(selected_player)}さんの記録を更新しました！")
                     time.sleep(1)
                     st.rerun()
                 else:
@@ -6869,7 +6878,7 @@ def _versus_game_list(df_vs):
     def _seat(name, rank):
         r = pd.to_numeric(rank, errors="coerce")
         mark = medal.get(int(r), "") if pd.notna(r) else ""
-        return f"{mark}{name}"
+        return f"{mark}{display_name(name)}"
 
     out = pd.DataFrame({
         "日時": d["日時Obj"].dt.strftime("%y/%m/%d %H:%M"),
@@ -6909,7 +6918,7 @@ def _page_history_versus_2(df):
     df_vs = df[mask].copy()
 
     if df_vs.empty:
-        st.warning(f"「{p1}」と「{p2}」が同卓した試合はありません")
+        st.warning(f"「{display_name(p1)}」と「{display_name(p2)}」が同卓した試合はありません")
         return
 
     # 統計を計算
@@ -6948,15 +6957,15 @@ def _page_history_versus_2(df):
             <div class="qs-value">{total}<span style="font-size:0.8rem;color:var(--text-muted);"> 回</span></div>
         </div>
         <div class="quick-stat-item green">
-            <div class="qs-label">{p1} 直接対決 勝</div>
+            <div class="qs-label">{display_name(p1)} 直接対決 勝</div>
             <div class="qs-value">{p1_wins}<span style="font-size:0.8rem;color:var(--text-muted);"> 回</span></div>
         </div>
         <div class="quick-stat-item red">
-            <div class="qs-label">{p2} 直接対決 勝</div>
+            <div class="qs-label">{display_name(p2)} 直接対決 勝</div>
             <div class="qs-value">{p2_wins}<span style="font-size:0.8rem;color:var(--text-muted);"> 回</span></div>
         </div>
         <div class="quick-stat-item">
-            <div class="qs-label">{p1} 勝率</div>
+            <div class="qs-label">{display_name(p1)} 勝率</div>
             <div class="qs-value" style="font-size:1.2rem;">{p1_wins/total*100:.1f}%</div>
         </div>
     </div>
@@ -6989,7 +6998,7 @@ def _page_history_versus_2(df):
 
     # 直接対決マトリックス
     section_title("⚔️", "直接対決の内訳")
-    st.caption(f"{p1} の着順 × {p2} の着順 (同卓した全試合)")
+    st.caption(f"{display_name(p1)} の着順 × {display_name(p2)} の着順 (同卓した全試合)")
 
     matrix = [[0]*3 for _ in range(3)]
     for a, b in zip(p1_ranks, p2_ranks):
@@ -7001,7 +7010,7 @@ def _page_history_versus_2(df):
         <thead>
             <tr>
                 <th rowspan="2" style="background:var(--bg-card2);"></th>
-                <th colspan="3" style="background:var(--accent-soft);color:var(--accent);">{p2} 着順</th>
+                <th colspan="3" style="background:var(--accent-soft);color:var(--accent);">{display_name(p2)} 着順</th>
             </tr>
             <tr>
                 <th>1着</th><th>2着</th><th>3着</th>
@@ -7011,7 +7020,7 @@ def _page_history_versus_2(df):
     """
     rank_labels = ["1着", "2着", "3着"]
     for i in range(3):
-        matrix_html += f'<tr><th style="background:var(--accent-soft);color:var(--accent);">{p1}<br>{rank_labels[i]}</th>'
+        matrix_html += f'<tr><th style="background:var(--accent-soft);color:var(--accent);">{display_name(p1)}<br>{rank_labels[i]}</th>'
         for j in range(3):
             val = matrix[i][j]
             if i == j:
@@ -7027,7 +7036,7 @@ def _page_history_versus_2(df):
         matrix_html += '</tr>'
     matrix_html += '</tbody></table>'
     st.markdown(matrix_html, unsafe_allow_html=True)
-    st.caption(f"🟢 緑のセル: {p1} が {p2} より上位 ／ 🔴 赤のセル: {p2} が {p1} より上位")
+    st.caption(f"🟢 緑のセル: {display_name(p1)} が {display_name(p2)} より上位 ／ 🔴 赤のセル: {display_name(p2)} が {display_name(p1)} より上位")
 
     # 試合一覧
     st.divider()
@@ -7060,7 +7069,7 @@ def _page_history_versus_3(df):
     df_vs = df[mask].copy()
 
     if df_vs.empty:
-        st.warning(f"「{p1}」「{p2}」「{p3}」の3人だけで同卓した試合はありません")
+        st.warning(f"「{display_name(p1)}」「{display_name(p2)}」「{display_name(p3)}」の3人だけで同卓した試合はありません")
         return
 
     # 各プレイヤーの着順履歴
@@ -7091,11 +7100,11 @@ def _page_history_versus_3(df):
         </div>
         <div class="quick-stat-item green">
             <div class="qs-label">最多トップ</div>
-            <div class="qs-value" style="font-size:1rem;">{max(win_counts, key=win_counts.get)}<br><span style="font-size:0.8rem;color:var(--text-muted);">{max(win_counts.values())}回</span></div>
+            <div class="qs-value" style="font-size:1rem;">{display_name(max(win_counts, key=win_counts.get))}<br><span style="font-size:0.8rem;color:var(--text-muted);">{max(win_counts.values())}回</span></div>
         </div>
         <div class="quick-stat-item red">
             <div class="qs-label">最多ラス</div>
-            <div class="qs-value" style="font-size:1rem;">{max(last_counts, key=last_counts.get)}<br><span style="font-size:0.8rem;color:var(--text-muted);">{max(last_counts.values())}回</span></div>
+            <div class="qs-value" style="font-size:1rem;">{display_name(max(last_counts, key=last_counts.get))}<br><span style="font-size:0.8rem;color:var(--text-muted);">{max(last_counts.values())}回</span></div>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -7150,7 +7159,7 @@ def _page_history_versus_3(df):
     for (n1, n2, n3), cnt in sorted(pattern_counts.items(), key=lambda x: -x[1]):
         if total > 0:
             pattern_rows.append({
-                "🥇 1着": n1, "🥈 2着": n2, "🥉 3着": n3,
+                "🥇 1着": display_name(n1), "🥈 2着": display_name(n2), "🥉 3着": display_name(n3),
                 "回数": cnt,
                 "割合": f"{cnt/total*100:.1f}%",
             })
@@ -7459,7 +7468,7 @@ def _page_history_overview(df):
     st.divider()
 
     if active_player != "(指定なし)":
-        section_title("👤", f"{active_player} さんの成績")
+        section_title("👤", f"{display_name(active_player)} さんの成績")
         ranks = []
         played_dates = set()
         compatibility = {}
@@ -7627,7 +7636,7 @@ def _page_history_overview(df):
                         df_mem.at[idx, "最大飜数詳細"] = new_detail
                         df_mem.at[idx, "最大飜数記録日"] = new_date_val
                         save_member_data(df_mem)
-                        st.success(f"✅ {active_player}さんの記録を更新しました！")
+                        st.success(f"✅ {display_name(active_player)}さんの記録を更新しました！")
                         time.sleep(1)
                         st.rerun()
                     else:
@@ -8232,6 +8241,20 @@ def display_name(nm):
     return out or s
 
 
+def display_names(names):
+    """
+    名前を選ぶ一覧に渡す {名前: 画面に出す名前}。かっこの中を除くと同じになってしまう人どうし
+    (例: 「井出（いで）」と「井出（いでた）」) は区別できるよう、元の名前のまま出す。
+    ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    """
+    names = [str(n) for n in names]
+    short = {n: display_name(n) for n in names}
+    count = {}
+    for v in short.values():
+        count[v] = count.get(v, 0) + 1
+    return {n: v for n, v in short.items() if v != n and count[v] == 1}
+
+
 def _name_cell_html(nm, tp):
     """
     着順表の名前のマス。名前はかっこの中 (読みがな) を除いて出す (display_name)。タイプは名前の後ろ。
@@ -8379,7 +8402,7 @@ def render_score_sheet(df_day):
                     rk = int(float(r.get(f"{seat}着順", 0)))
                 except Exception:
                     rk = 0
-                parts.append(f"{str(r.get(f'{seat}さん', '')).strip() or '-'} {rk}着")
+                parts.append(f"{display_name(str(r.get(f'{seat}さん', '')).strip()) or '-'} {rk}着")
             return f"{sheet_no.get(g, '?')}回目：" + " / ".join(parts)
         with st.container(key=f"sheet_edit_{day_key}_{tbl_label}"):
             c_pick, c_btn = st.columns([3, 1.3], vertical_alignment="bottom")
@@ -8502,7 +8525,7 @@ def _render_monthly_rankpt():
             for i, entry in enumerate(top20):
                 pos = i + 1
                 medal = rank_medals.get(pos, f"{pos}")
-                label = f"{medal}　{entry['name']}　—　{entry['total_pt']}pt"
+                label = f"{medal}　{display_name(entry['name'])}　—　{entry['total_pt']}pt"
                 with st.expander(label, expanded=False):
                     render_rankpt_breakdown(entry["breakdown"])
 
@@ -8547,7 +8570,7 @@ def _render_monthly_rankpt():
                     for i, entry in enumerate(cat_data):
                         pos = i + 1
                         medal = rank_medals.get(pos, f"{pos}")
-                        label = f"{medal}　{entry['name']}　—　{entry['total_pt']}pt"
+                        label = f"{medal}　{display_name(entry['name'])}　—　{entry['total_pt']}pt"
                         with st.expander(label, expanded=False):
                             render_rankpt_breakdown(entry["breakdown"])
 
@@ -9457,7 +9480,7 @@ def page_ranking():
                     pos = i + 1
                     medal = rank_medals.get(pos, f"{pos}")
                     # expander のラベル: 順位 名前 合計pt
-                    label = f"{medal}　{entry['name']}　—　{entry['total_pt']}pt"
+                    label = f"{medal}　{display_name(entry['name'])}　—　{entry['total_pt']}pt"
                     # 上位3位はデフォルトで展開
                     with st.expander(label, expanded=False):
                         render_rankpt_breakdown(entry["breakdown"])

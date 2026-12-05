@@ -40,7 +40,7 @@
 - ページをまたいで値を渡すときも session_state を使う（`personal_player` / `jump_to_player` / `editing_game_id` / `success_msg` など）。
 
 ### 名前を選ぶ
-- **閲覧ページの名前はボトムシートで選ぶ**（`name_picker()`。個人成績・2人/3人対戦・データ参照の詳細検索・収支の一覧）。画面の部品は入力アプリと共通の `name_sheet.py`。編集ページ（`page_edit`）だけは `st.form` の中なので、今までどおりプルダウン。
+- **閲覧ページの名前はボトムシートで選ぶ**（`name_picker()`。個人成績・2人/3人対戦・データ参照の詳細検索・収支の一覧）。画面の部品は入力アプリと共通の `name_sheet.py`。編集ページ（`page_edit`）だけは `st.form` の中なので、今までどおりプルダウン（表示はかっこの中を除いた名前。`format_func`）。名前の表示は CLAUDE.md の「画面に出す名前」の決まりに従う（ランキングなどの表は `_table_html()` が名前の列を自動で直す。対戦データ・個人成績の見出しや文は `display_name()` を通している）。
   - 選んだ名前は普通の session_state（`personal_player` / `vs2_p1` / `hist_pick_player` / `pp_f_name` など）に入り、未選択は `None`。**ウィジェットのキーではない**ので、ページを移っても消えない。
   - 対戦ページは `name_pickers()`。ほかの欄で選んだ人は一覧に出さない。
   - 並び（今日 → 直近1ヶ月 → 最近打っていない人）とタイプは `_name_sheet_info(today)`。今日の日付で結果が変わるので、`today` は必ず引数で渡す（`@_memo_by_data` のキーに入れるため）。

@@ -1877,6 +1877,20 @@ def display_name(nm):
     return out or s
 
 
+def display_names(names):
+    """
+    名前を選ぶ一覧に渡す {名前: 画面に出す名前}。かっこの中を除くと同じになってしまう人どうし
+    (例: 「井出（いで）」と「井出（いでた）」) は区別できるよう、元の名前のまま出す。
+    ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    """
+    names = [str(n) for n in names]
+    short = {n: display_name(n) for n in names}
+    count = {}
+    for v in short.values():
+        count[v] = count.get(v, 0) + 1
+    return {n: v for n, v in short.items() if v != n and count[v] == 1}
+
+
 def _name_cell_html(nm, tp):
     """
     着順表の名前のマス。名前はかっこの中 (読みがな) を除いて出す (display_name)。タイプは名前の後ろ。
@@ -2083,7 +2097,7 @@ def name_picker(label, names, state_key, name_types, recent=(), month=(), taken=
     known = set(names)
     _name_sheet(
         key=comp_key, on_picked_change=_on_pick,
-        data={"label": label, "value": value, "names": list(names),
+        data={"label": label, "value": value, "names": list(names), "disp": display_names(names),
               "types": {n: name_types.get(n) or _guess_type_from_name(n) for n in names},
               "tabs": [{"type": "", "label": "すべて"}] + [{"type": t, "label": TYPE_LABELS[t]} for t in TYPE_BUTTON_ORDER],
               "recent": [n for n in recent if n in known], "month": [n for n in month if n in known],
@@ -2303,7 +2317,7 @@ def _chips_html(seat_info, ranks):
             sub += f"・{TYPE_SHORT.get(tp, '')}" if tp else ""
             cls = "active" if s == active else "done"
             check = '<span class="chip-check">✓</span>'
-            name_html = nm
+            name_html = html_escape(display_name(nm))
         else:
             sub, cls, check, name_html = "---", ("active" if s == active else "empty"), "", "未選択"
         html += (f'<div class="chip {cls}">{check}<div class="chip-seat">{SEAT_LABELS[s]}</div>'
@@ -2636,10 +2650,10 @@ def page_input():
     for nm in [n for n in names_sel if n]:
         for t, info in tstat.items():
             if t != table_no and nm in info["last_members"]:
-                elsewhere.append(f"{nm}さんは {t}卓の最後の回（{info['last_time'].strftime('%H:%M')}）にも入っています")
+                elsewhere.append(f"{display_name(nm)}さんは {t}卓の最後の回（{info['last_time'].strftime('%H:%M')}）にも入っています")
         for t in active_tables:
             if t != table_no and nm in set(_table_mem(t)["names"].values()):
-                elsewhere.append(f"{nm}さんは {t}卓の入力欄にも入っています")
+                elsewhere.append(f"{display_name(nm)}さんは {t}卓の入力欄にも入っています")
     if elsewhere:
         st.warning("入力する卓が合っているか確認してください。\n\n" + "\n\n".join(dict.fromkeys(elsewhere)))
 
@@ -2660,7 +2674,7 @@ def page_input():
             _step_label("着順", hint)
             for seat in SEATS:
                 val = st.segmented_control(
-                    f"{SEAT_LABELS[seat]}　{seat_info[seat]['name']}", [1, 2, 3],
+                    f"{SEAT_LABELS[seat]}　{display_name(seat_info[seat]['name'])}", [1, 2, 3],
                     format_func=lambda r: f"{r}着", key=_rank_key(mkey, seat),
                     on_change=_on_rank_change, args=(mkey, seat), width="stretch",
                 )
@@ -2733,7 +2747,7 @@ def page_input():
                 ss["input_last_saved"] = (signature, time.time())
                 ss["save_done"] = (saving, time.time())
                 order = sorted(SEATS, key=lambda s: ranks[s])
-                result = " → ".join(seat_info[s]["name"] for s in order)
+                result = " → ".join(display_name(seat_info[s]["name"]) for s in order)
                 # 保存できたお知らせは、操作ボタンのすぐ上のスナックバー (「取り消す」付き)
                 ss["undo_offer"] = {
                     "gno": saved_no, "table": int(table_no), "no": games_here + 1, "t": time.time(),
@@ -2851,7 +2865,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
         order = sorted(SEATS, key=lambda s: _int_rank(r.get(f"{s}着順")) or 9)
         t = r.get("日時Obj")
         items.append({"gno": int(g), "no": int(r["_no"]), "time": t.strftime("%H:%M") if pd.notna(t) else "",
-                      "text": " → ".join(str(r.get(f"{s}さん", "")).strip() for s in order),
+                      "text": " → ".join(display_name(str(r.get(f"{s}さん", "")).strip()) for s in order),
                       "memo": "・".join(note_tags(r.get("備考", "")))})
     _swipe_list(key=list_key, on_act_change=_on_act, data={"rows": items, "selected": ss.get(pick_key)})
     gno = ss.get(pick_key)
@@ -2896,7 +2910,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
         with st.container(key="fix_rank_area"):
             for s in SEATS:
                 v = st.segmented_control(
-                    f"{SEAT_LABELS[s]}　{new_name[s]}", [1, 2, 3], format_func=lambda r: f"{r}着",
+                    f"{SEAT_LABELS[s]}　{display_name(new_name[s] or '')}", [1, 2, 3], format_func=lambda r: f"{r}着",
                     key=_rank_key(mkey, s), on_change=_on_rank_change, args=(mkey, s), width="stretch")
                 new_rank[s] = int(v) if v is not None else None
         memo_sel = st.pills("備考", MEMO_OPTIONS, selection_mode="multi",
@@ -3184,7 +3198,7 @@ def _ab_table_html(df_games, df_before=None, as_back=True, compact=False):
                 + ("" if compact else "（ゲーム代はバックを引いたあとの枚数）") + "</div>")
     if as_people:
         note += ('<div class="ab-note ab-note-as">Aスタッフゲームバック（6回ごとに1枚）：'
-                 + "・".join(f"{html_escape(n)} {f'{b}+{c}={b + c}' if b else c}回→{k}枚" for n, c, b, k in as_people)
+                 + "・".join(f"{html_escape(display_name(n))} {f'{b}+{c}={b + c}' if b else c}回→{k}枚" for n, c, b, k in as_people)
                  + "</div>")
     as_head = '<th class="ab-as-head">Aスタッフ<br>ゲーム<br>バック</th>' if show_as else ""
     return (f'<table class="ab-table"><thead><tr><th class="ab-corner">計<b>{tops}</b></th><th>客<br>トップ</th><th>S<br>トップ</th>'

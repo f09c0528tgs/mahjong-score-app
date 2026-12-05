@@ -132,10 +132,12 @@ export default function (component) {
     const vv = window.visualViewport;
 
     const placeholder = data.placeholder || "名前を選択";
+    // 画面に出す名前 (かっこの中の読みがなを除いたもの。無ければ名前そのまま)。絞り込みは元の名前 (読みがなでも探せる)
+    const disp = (name) => (data.disp && data.disp[name]) || name;
     const showValue = (name) => {
-        $("value").textContent = name || placeholder;
+        $("value").textContent = name ? disp(name) : placeholder;
         openBtn.classList.toggle("empty", !name);
-        openBtn.setAttribute("aria-label", data.label + " " + (name || placeholder));
+        openBtn.setAttribute("aria-label", data.label + " " + (name ? disp(name) : placeholder));
     };
     const pick = (name) => {
         sheet.close();
@@ -154,7 +156,7 @@ export default function (component) {
             const b = document.createElement("button");
             b.type = "button";
             b.className = "name" + (n === data.value ? " selected" : "");
-            b.textContent = n;
+            b.textContent = disp(n);
             if (n === data.value) b.setAttribute("aria-pressed", "true");
             if (data.taken[n]) {
                 const s = document.createElement("small");
