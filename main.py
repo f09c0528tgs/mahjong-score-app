@@ -8052,6 +8052,85 @@ def page_profit_pt():
         """)
 
 
+# --- その日の人ごとの打数と着順の内訳 (着順表の上に、たたみ式で出す。2026-12-06〜) ---
+# ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じものがある。片方を直したらもう片方も直すこと。
+DAY_PLAYERS_CSS = """
+<style>
+.dp-fold { background: #fbfbf7; border: 1px solid #c3cbc4; border-radius: 10px; margin: 0.3rem 0 0.8rem; max-width: 560px; }
+.dp-fold > summary { list-style: none; cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 800; font-size: 0.9rem;
+    color: #1d2320; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.dp-fold > summary::-webkit-details-marker { display: none; }
+.dp-fold > summary .dp-more { font-size: 0.74rem; font-weight: 700; color: #1f4d3a; white-space: nowrap; }
+.dp-fold > summary .dp-more::after { content: " ▸"; }
+.dp-fold[open] > summary .dp-more::after { content: " ▾"; }
+.dp-wrap { padding: 0 0.6rem 0.6rem; overflow-x: auto; }
+.dp-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; color: #1d2320; }
+.dp-table th { font-size: 0.72rem; font-weight: 800; color: #3f4a43; padding: 4px 6px; border-bottom: 2px solid #1f4d3a;
+    text-align: center; white-space: nowrap; }
+.dp-table th.dp-name, .dp-table td.dp-name { text-align: left; }
+.dp-table td { padding: 5px 6px; border-bottom: 1px solid #dde2dc; text-align: center;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dp-table td.dp-name { font-weight: 700; white-space: normal; word-break: break-all; }
+.dp-table .dp-type { font-size: 0.64rem; font-weight: 700; color: #4d5a52; margin-left: 4px; white-space: nowrap; }
+.dp-table td.dp-games { font-weight: 900; }
+.dp-table .dp-r1 { color: #b3261e; } .dp-table .dp-r2 { color: #23507a; } .dp-table .dp-r3 { color: #1d2320; }
+.dp-table td.dp-zero { color: #9aa39c; }
+.dp-table td.dp-avg { color: #3f4a43; font-size: 0.8rem; }
+</style>
+"""
+
+
+def day_player_stats(df_day):
+    """その日の人ごとの [名前, タイプ, 打数, 1着, 2着, 3着]。打数の多い順 (同じなら1着の多い順・名前順)"""
+    stats = {}
+    if df_day is None or len(df_day) == 0:
+        return []
+    for _, row in df_day.iterrows():
+        for s in ["A", "B", "C"]:
+            nm = str(row.get(f"{s}さん", "")).strip()
+            if not nm or nm.lower() == "nan":
+                continue
+            v = stats.setdefault(nm, {"games": 0, "r": [0, 0, 0], "types": {}})
+            v["games"] += 1
+            try:
+                rk = int(float(row.get(f"{s}着順", 0)))
+            except (TypeError, ValueError):
+                rk = 0
+            if 1 <= rk <= 3:
+                v["r"][rk - 1] += 1
+            tp = _normalize_play_type(row.get(f"{s}タイプ", ""))
+            if tp:
+                v["types"][tp] = v["types"].get(tp, 0) + 1
+    out = []
+    for nm, v in stats.items():
+        tp = max(v["types"], key=v["types"].get) if v["types"] else ""
+        out.append([nm, tp, v["games"]] + v["r"])
+    out.sort(key=lambda x: (-x[2], -x[3], x[0]))
+    return out
+
+
+def day_players_html(df_day):
+    """その日だれが何回打ったか (着順の内訳つき) の、たたみ式の表"""
+    rows = day_player_stats(df_day)
+    if not rows:
+        return ""
+    body = []
+    for nm, tp, games, r1, r2, r3 in rows:
+        ranked = r1 + r2 + r3
+        avg = f"{(r1 + 2 * r2 + 3 * r3) / ranked:.2f}" if ranked else "-"
+        cells = "".join(
+            f'<td class="dp-r{i + 1}{" dp-zero" if n == 0 else ""}">{n}</td>' for i, n in enumerate((r1, r2, r3)))
+        tag = f'<span class="dp-type">{html_escape(tp)}</span>' if tp else ""
+        body.append(f'<tr><td class="dp-name">{html_escape(nm)}{tag}</td><td class="dp-games">{games}</td>'
+                    f'{cells}<td class="dp-avg">{avg}</td></tr>')
+    return (DAY_PLAYERS_CSS
+            + f'<details class="dp-fold"><summary><span>だれが何回打ったか（{len(rows)}人）</span>'
+            f'<span class="dp-more">着順の内訳</span></summary><div class="dp-wrap"><table class="dp-table">'
+            '<thead><tr><th class="dp-name">名前</th><th>打数</th><th class="dp-r1">1着</th><th class="dp-r2">2着</th>'
+            '<th class="dp-r3">3着</th><th>平均着順</th></tr></thead>'
+            f'<tbody>{"".join(body)}</tbody></table></div></details>')
+
+
 def page_sheets():
     """過去の着順表 (紙の着順表風に表示)"""
     render_top_nav("sheets")
@@ -8123,6 +8202,7 @@ def page_sheets():
         <span class="rankpt-pt">👥 参加者 <strong>{len(players)}</strong>人</span>
     </div>
     """, unsafe_allow_html=True)
+    st.markdown(_html(day_players_html(df_day)), unsafe_allow_html=True)
 
     render_score_sheet(df_day)
 
