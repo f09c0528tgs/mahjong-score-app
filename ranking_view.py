@@ -540,6 +540,7 @@ hr { border-color: var(--border) !important; }
 .paper-table {
     border-collapse: collapse;
     width: 100%;
+    table-layout: fixed;   /* 列の幅を名前の長さに左右されずにそろえる (回の列は40px、A・B・C席は残りを3等分) */
     max-width: 460px;
     font-family: "Zen Kaku Gothic New", sans-serif;
     background: #fffdf9;
@@ -567,7 +568,7 @@ hr { border-color: var(--border) !important; }
 .paper-table .no-time {
     display: block; font-family: var(--mono); font-size: 0.6rem; font-weight: 500; color: #56605a; letter-spacing: -0.02em;
 }
-.paper-table .seat-head-A, .paper-table .seat-head-B, .paper-table .seat-head-C { width: 33%; }
+.paper-table .seat-head-A, .paper-table .seat-head-B, .paper-table .seat-head-C { width: auto; }
 .paper-table .name-row td {
     font-weight: 800; font-size: 0.8rem; background: #f7f2ec;
     border-top: 2px solid #9b8a7a;
@@ -620,8 +621,7 @@ hr { border-color: var(--border) !important; }
 .paper-table .mid-row span { font-weight: 600; font-size: 0.66rem; margin-left: 4px; }
 /* 名前は途中で折り返さない (「（」の前だけ折り返せる)。タイプは名前に続けて、入りきらなければ下の行へ */
 .paper-table .name-row td { word-break: keep-all; overflow-wrap: normal; }
-.paper-table .name-txt { word-break: keep-all; }
-.paper-table .name-txt .nw { white-space: nowrap; }
+.paper-table .name-txt { word-break: keep-all; overflow-wrap: anywhere; }
 /* ゲーム代の行の中の A・B の表: 着順表 (.paper-table) の枠線・背景を引き継がないようにする */
 .paper-table .fee-row .ab-table td, .paper-table .fee-row .ab-table th {
     border: 1px solid var(--border); background-color: var(--key); padding: 2px 4px; line-height: 1.2;
@@ -1867,16 +1867,23 @@ def _mid_row_html(rec):
             f'<span>（ここまで{int(rec.get("回数", 0) or 0)}回・全卓）</span></td></tr>')
 
 
+def display_name(nm):
+    """
+    画面に出す名前。かっこの中 (読みがな) は出さない (例: 「錦織（にしきおり）s」→「錦織s」)。データの名前はそのまま。
+    ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    """
+    s = str(nm)
+    out = re.sub(r"\s*[（(][^（()）]*[）)]\s*", "", s).strip()
+    return out or s
+
+
 def _name_cell_html(nm, tp):
     """
-    着順表の名前のマス。名前は途中で折り返さない (「小松」と「（こまつ）」の間だけ折り返せる)。タイプは名前の後ろ。
-    ※ メインアプリ (main.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    着順表の名前のマス。名前はかっこの中 (読みがな) を除いて出す (display_name)。タイプは名前の後ろ。
+    列の幅は名前の長さに関係なくそろえてある (CSS の table-layout: fixed) ので、長い名前はマスの中で折り返す。
+    ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
     """
-    m = re.search(r"[（(]", nm)
-    if m and m.start() > 0:   # 「小松」+「（こまつ）」: かっこから後ろはまとめて1行に (「泉（いずみ）s」の s だけが下に落ちないように)
-        nm = f'{html_escape(nm[:m.start()])}<wbr><span class="nw">{html_escape(nm[m.start():])}</span>'
-    else:
-        nm = html_escape(nm)
+    nm = html_escape(display_name(nm))
     type_disp = f'<span class="name-type">{html_escape(tp)}</span>' if tp else ""
     return f'<td><span class="name-txt">{nm}</span>{type_disp}</td>'
 
@@ -3528,7 +3535,7 @@ def day_players_html(df_day):
         cells = "".join(
             f'<td class="dp-r{i + 1}{" dp-zero" if n == 0 else ""}">{n}</td>' for i, n in enumerate((r1, r2, r3)))
         tag = f'<span class="dp-type">{html_escape(tp)}</span>' if tp else ""
-        body.append(f'<tr><td class="dp-name">{html_escape(nm)}{tag}</td><td class="dp-games">{games}</td>'
+        body.append(f'<tr><td class="dp-name">{html_escape(display_name(nm))}{tag}</td><td class="dp-games">{games}</td>'
                     f'{cells}<td class="dp-avg">{avg}</td></tr>')
     return (DAY_PLAYERS_CSS
             + f'<details class="dp-fold"><summary><span>だれが何回打ったか（{len(rows)}人）</span>'

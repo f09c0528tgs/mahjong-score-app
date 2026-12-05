@@ -1586,6 +1586,7 @@ hide_style = """
     .paper-table {
         border-collapse: collapse;
         width: 100%;
+        table-layout: fixed;   /* 列の幅を名前の長さに左右されずにそろえる (入力アプリと同じ) */
         max-width: 460px;
         font-family: 'Zen Kaku Gothic New', sans-serif;
         background: #fffdf7;
@@ -1614,9 +1615,9 @@ hide_style = """
         display: block; font-family: "SF Mono", "Menlo", "Roboto Mono", "Consolas", monospace;
         font-size: 0.6rem; font-weight: 500; color: #56605a !important; letter-spacing: -0.02em;
     }
-    .paper-table .seat-head-A { background: #d4e4f7; width: 33%; }
-    .paper-table .seat-head-B { background: #f7e0cc; width: 33%; }
-    .paper-table .seat-head-C { background: #d4f0e0; width: 33%; }
+    .paper-table .seat-head-A { background: #d4e4f7; width: auto; }
+    .paper-table .seat-head-B { background: #f7e0cc; width: auto; }
+    .paper-table .seat-head-C { background: #d4f0e0; width: auto; }
     .paper-table .name-row td {
         font-weight: 800; font-size: 0.82rem; background: #fbf8ee;
         border-top: 2px solid #8a8268; padding: 3px 4px; line-height: 1.2;
@@ -1638,8 +1639,7 @@ hide_style = """
     }
     .paper-wrap .paper-table { margin: 0 !important; }
     /* 名前は途中で折り返さない (「（」の前だけ折り返せる。入力アプリと同じ) */
-    .paper-table .name-row td, .paper-table .name-txt { word-break: keep-all; overflow-wrap: normal; }
-    .paper-table .name-txt .nw { white-space: nowrap; }
+    .paper-table .name-row td, .paper-table .name-txt { word-break: keep-all; overflow-wrap: anywhere; }
     @media (min-width: 700px) {
         /* 列の下をそろえる: 同じ段の列は同じ高さにし、短い列の下は紙の色で埋める (入力アプリと同じ) */
         .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: stretch; gap: 12px; margin-bottom: 10px; max-width: 1200px; }
@@ -8121,7 +8121,7 @@ def day_players_html(df_day):
         cells = "".join(
             f'<td class="dp-r{i + 1}{" dp-zero" if n == 0 else ""}">{n}</td>' for i, n in enumerate((r1, r2, r3)))
         tag = f'<span class="dp-type">{html_escape(tp)}</span>' if tp else ""
-        body.append(f'<tr><td class="dp-name">{html_escape(nm)}{tag}</td><td class="dp-games">{games}</td>'
+        body.append(f'<tr><td class="dp-name">{html_escape(display_name(nm))}{tag}</td><td class="dp-games">{games}</td>'
                     f'{cells}<td class="dp-avg">{avg}</td></tr>')
     return (DAY_PLAYERS_CSS
             + f'<details class="dp-fold"><summary><span>だれが何回打ったか（{len(rows)}人）</span>'
@@ -8222,16 +8222,23 @@ def _split_chunks(items, size=PAPER_CHUNK):
     return [items[i:i + size] for i in range(0, len(items), size)]
 
 
+def display_name(nm):
+    """
+    画面に出す名前。かっこの中 (読みがな) は出さない (例: 「錦織（にしきおり）s」→「錦織s」)。データの名前はそのまま。
+    ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    """
+    s = str(nm)
+    out = re.sub(r"\s*[（(][^（()）]*[）)]\s*", "", s).strip()
+    return out or s
+
+
 def _name_cell_html(nm, tp):
     """
-    着順表の名前のマス。名前は途中で折り返さない (「小松」と「（こまつ）」の間だけ折り返せる)。タイプは名前の後ろ。
-    ※ 入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
+    着順表の名前のマス。名前はかっこの中 (読みがな) を除いて出す (display_name)。タイプは名前の後ろ。
+    列の幅は名前の長さに関係なくそろえてある (CSS の table-layout: fixed) ので、長い名前はマスの中で折り返す。
+    ※ メインアプリ (main.py) と入力アプリ (ranking_view.py) に同じ関数がある。片方を直したらもう片方も直すこと。
     """
-    m = re.search(r"[（(]", nm)
-    if m and m.start() > 0:   # かっこから後ろはまとめて1行に (「泉（いずみ）s」の s だけが下に落ちないように)
-        nm = f'{html_escape(nm[:m.start()])}<wbr><span class="nw">{html_escape(nm[m.start():])}</span>'
-    else:
-        nm = html_escape(nm)
+    nm = html_escape(display_name(nm))
     type_disp = f'<span class="name-type">{html_escape(tp)}</span>' if tp else ""
     return f'<td><span class="name-txt">{nm}</span>{type_disp}</td>'
 
