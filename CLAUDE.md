@@ -41,12 +41,13 @@ Google スプレッドシートへの接続設定は `.streamlit/secrets.toml` �
 |---|---|---|
 | `SHEET_SCORE` | `score` | 1行が1対局。列は `EXPECTED_COLS`（GameNo, TableNo, SetNo, 日時, 備考, A/B/C の さん・タイプ・着順） |
 | `SHEET_MEMBER` | `members` | 名前, 登録日, タイプ, 最大飜数, 最大飜数詳細, 最大飜数記録日, 役満回数 |
-| `SHEET_LOG` | `logs` | 日時, 操作（新規登録/修正/削除）, GameNo, 詳細 |
+| `SHEET_LOG` | `logs` | 日時, 操作（新規登録/修正/削除/復活）, GameNo, 詳細 |
 | `SHEET_PROFIT` | `daily_profits` | Date, TimeSlot（Day/Night）, MixDiff, RealProfit |
 | `SHEET_PENDING` | `pending_buffer` | 仮保存（まとめて保存前）の対局データ |
 | `SHEET_RATING` | `ratings` | 名前, レート, 対局数, 段位Index, 段位pt |
 | `SHEET_PLAYER_PROFIT` | `player_profits` | 名前, 年月, 収支pt, 備考（手入力。`PLAYER_PROFIT_COLS`） |
 | `SHEET_FEE`（入力アプリのみ） | `fee_collections` | ゲーム代の集金記録＝着順表の区切り。日時, TableNo, LastGameNo, 枚数, 内訳（`FEE_COLS`）。無ければ初回の集金時に自動作成 |
+| `SHEET_DELETED` | `deleted_scores` | 消した回の控え。削除日時, 削除の詳細 + `EXPECTED_COLS`（`DELETED_COLS`）。両アプリとも、消す直前にその行を丸ごと写す（写せなければ消さない）。入力アプリの「消した回を元に戻す」がここ（と、控えを取り始める前の `logs` の「削除」）から戻し、`logs` に「復活」（詳細に「元の番号 N」）を書く。無ければ初回の削除で自動作成（2026-12-08〜） |
 | `SHEET_CLOSE`（書くのは入力アプリだけ。メインアプリは論理日付を決めるのに読む） | `day_closings` | 中間締め・1日締めの記録。日時, 論理日付, 種類（中間締め/1日締め）, LastGameNo, 回数, A客, B客, AS, BS, 不明（`CLOSE_COLS`）。無ければ初回の締めで自動作成 |
 
 ### データを消さないための決まり

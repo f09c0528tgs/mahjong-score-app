@@ -2055,6 +2055,8 @@ st.markdown(hide_style, unsafe_allow_html=True)
 SHEET_SCORE = "score"
 SHEET_MEMBER = "members"
 SHEET_LOG = "logs"
+# 消した回の控え。消す直前にその行を丸ごと写す (入力アプリの「消した回を元に戻す」で使う。2026-12-08〜)
+SHEET_DELETED = "deleted_scores"
 SHEET_PROFIT = "daily_profits"
 SHEET_PENDING = "pending_buffer"  # 仮保存データ用の専用シート
 SHEET_RATING = "ratings"  # レーティング/段位データ
@@ -2086,6 +2088,7 @@ EXPECTED_COLS = [
     "Bさん", "Bタイプ", "B着順",
     "Cさん", "Cタイプ", "C着順"
 ]
+DELETED_COLS = ["削除日時", "削除の詳細"] + EXPECTED_COLS   # deleted_scores の列 (入力アプリと同じ)
 
 def get_conn():
     return st.connection("gsheets", type=GSheetsConnection)
@@ -4676,6 +4679,46 @@ def compute_monthly_ranking_points(min_games=20, top_n=3):
 
     return result
 
+def _sheet_cell(v):
+    """シートに書く値 (23069.0 → 23069、空 → "")"""
+    if v is None or (not isinstance(v, str) and pd.isna(v)):
+        return ""
+    if isinstance(v, (pd.Timestamp, datetime)):
+        return v.strftime("%Y-%m-%d %H:%M:%S")
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    if hasattr(v, "item"):
+        return _sheet_cell(v.item())
+    return v
+
+
+def save_deleted_copies(df_rows, infos):
+    """
+    消す回を deleted_scores に1行ずつ追記する (入力アプリの「消した回を元に戻す」で戻せるように。2026-12-08〜)。
+    シートが無ければ作る。列は 削除日時・削除の詳細 + EXPECTED_COLS (入力アプリの DELETED_COLS と同じ)。
+    """
+    if df_rows is None or df_rows.empty:
+        return
+    import gspread
+    sh = _get_spreadsheet()
+    try:
+        ws = sh.worksheet(SHEET_DELETED)
+        header = [str(h).strip() for h in ws.row_values(1)]
+    except gspread.exceptions.WorksheetNotFound:
+        ws = sh.add_worksheet(title=SHEET_DELETED, rows=200, cols=len(DELETED_COLS))
+        ws.update([DELETED_COLS], "A1")
+        header = list(DELETED_COLS)
+    missing = [c for c in DELETED_COLS if c not in header]
+    if missing:
+        raise RuntimeError(f"'{SHEET_DELETED}' シートに列が見つかりません: {missing}")
+    now = datetime.now(timezone(timedelta(hours=9), 'JST')).strftime("%Y-%m-%d %H:%M:%S")
+    for r in df_rows.to_dict("records"):
+        r = {**{c: r.get(c, "") for c in EXPECTED_COLS},
+             "削除日時": now, "削除の詳細": f"メインアプリ {infos.get(r.get('GameNo'), '')}"}
+        ws.append_row([_sheet_cell(r.get(h, "")) for h in header],
+                      value_input_option="USER_ENTERED", table_range="A1")
+
+
 def commit_buffer_to_sheet():
     """
     バッファに溜まった全変更をスプレッドシートに一括反映する。
@@ -4693,9 +4736,15 @@ def commit_buffer_to_sheet():
         st.error(f"最新データの取得に失敗しました: {e}")
         return False
 
-    # 削除適用
+    # 削除適用 (消す前に、消す行を丸ごと deleted_scores に写す。写せなければ保存しない)
     delete_ids = [e["target_game_no"] for e in changes if e["type"] == "delete"]
     if delete_ids and not df_latest.empty:
+        infos = {e["target_game_no"]: e.get("info", "") for e in changes if e["type"] == "delete"}
+        try:
+            save_deleted_copies(df_latest[df_latest["GameNo"].isin(delete_ids)], infos)
+        except Exception as e:
+            st.error(f"消す回の控えを保存できなかったので、保存を中止しました（未保存のまま残っています）: {e}")
+            return False
         df_latest = df_latest[~df_latest["GameNo"].isin(delete_ids)]
 
     # 更新適用

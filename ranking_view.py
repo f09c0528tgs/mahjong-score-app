@@ -683,6 +683,13 @@ hr { border-color: var(--border) !important; }
 .fix-head { font-weight: 900; font-size: 1rem; color: var(--text-primary); display: flex; justify-content: space-between; }
 .fix-head span { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; }
 
+/* ---------- 消した回を元に戻す ---------- */
+.restore-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 0.5rem 0.7rem; margin: 0.4rem 0 0.25rem; }
+.restore-when { font-size: 0.78rem; font-weight: 800; color: var(--text-muted); }
+.restore-names { font-weight: 800; color: var(--text-primary); margin: 0.15rem 0; word-break: break-all; }
+.restore-note { font-size: 0.74rem; color: var(--text-muted); }
+
 /* ---------- 中間締め・1日締め (タイプ別のトップ回数) ---------- */
 .close-card {
     background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
@@ -816,6 +823,10 @@ SHEET_CLOSE = "day_closings"
 SHEET_LOG = "logs"
 LOG_COLS = ["日時", "操作", "GameNo", "詳細"]
 CLOSE_COLS = ["日時", "論理日付", "種類", "LastGameNo", "回数", "A客", "B客", "AS", "BS", "不明"]
+# 消した回の控え (2026-12-08〜)。消す直前に、その行を丸ごとここに写してから消す。「消した回を元に戻す」はここから戻す。
+# 列は 削除日時・削除の詳細 + score と同じ列 (DELETED_COLS は EXPECTED_COLS の後で決める)。両アプリが書く。無ければ自動で作る
+SHEET_DELETED = "deleted_scores"
+LOG_RESTORE = "復活"   # logs の「操作」。詳細に「元の番号 N」を入れ、戻したかどうかはこれで判断する
 CLOSE_MID = "中間締め"
 CLOSE_DAY = "1日締め"
 
@@ -855,6 +866,7 @@ EXPECTED_COLS = [
     "Bさん", "Bタイプ", "B着順",
     "Cさん", "Cタイプ", "C着順"
 ]
+DELETED_COLS = ["削除日時", "削除の詳細"] + EXPECTED_COLS
 
 TYPE_OPTIONS = ["A客", "AS", "B客", "BS"]
 # 入力画面のボタンの並びと表示名 (保存する値は A客/B客/AS/BS のまま)
@@ -1447,10 +1459,20 @@ def update_score_row(game_no, changes, detail):
         return False, f"{type(e).__name__}: {e}"
 
 
-def delete_score_row(game_no, detail):
-    """score シートから1回分 (1行) を消す。Returns: (ok, err)"""
+def delete_score_row(game_no, detail, keep=True):
+    """
+    score シートから1回分 (1行) を消す。Returns: (ok, err)
+    keep なら、消す前にその行を丸ごと deleted_scores に写す (後で「消した回を元に戻す」から戻せるように)。
+    写せなかったときは消さない。保存の取り消し (入力欄に戻すので控えは要らない) は keep=False
+    """
     try:
-        ws, _, r = _find_score_row(game_no)
+        ws, header, r = _find_score_row(game_no)
+        if keep:
+            vals = _with_retry(lambda: ws.row_values(r))
+            copy = {h: (vals[i] if i < len(vals) else "") for i, h in enumerate(header)}
+            copy.update({"削除日時": now_jst().strftime("%Y-%m-%d %H:%M:%S"), "削除の詳細": detail})
+            _ensure_sheet(SHEET_DELETED, DELETED_COLS)
+            _append(SHEET_DELETED, copy, DELETED_COLS)
         _with_retry(lambda: ws.delete_rows(r), write=True)
         _write_log("削除", game_no, detail)
         clear_cache()
@@ -1524,6 +1546,134 @@ def _ensure_sheet(name, cols):
 
 def _ensure_fee_sheet():
     return _ensure_sheet(SHEET_FEE, FEE_COLS)
+
+
+# --- 消した回を元に戻す (2026-12-08〜) ---
+_LOG_DEL_RE = re.compile(r"^入力アプリ (\d+)卓 (\d+)回目: (.*?)(?: 理由: (.*))?$")   # 理由は 2026-12-05〜
+_SEAT_TXT_RE = re.compile(r"^([ABC])席 (.*)\(([^()]*)\) (\d)着$")
+
+
+def _parse_game_text(text):
+    """_game_text() で書いた文字から1回分 (名前・タイプ・着順・備考) を読み戻す。読めなければ None"""
+    row = {"備考": ""}
+    for part in str(text).split(" / "):
+        part = part.strip()
+        if part.startswith("備考 "):
+            row["備考"] = part[3:].strip()
+            continue
+        m = _SEAT_TXT_RE.match(part)
+        if not m:
+            return None
+        s = m.group(1)
+        row[f"{s}さん"], row[f"{s}タイプ"], row[f"{s}着順"] = m.group(2).strip(), m.group(3).strip(), int(m.group(4))
+    return row if all(f"{s}さん" in row for s in SEATS) else None
+
+
+def _restored_times(logs):
+    """logs の「復活」から {元の番号: [戻した日時, …]}"""
+    out = {}
+    if logs is None or logs.empty or "操作" not in logs.columns:
+        return out
+    lg = logs[logs["操作"].astype(str).str.strip() == LOG_RESTORE]
+    for d, t in zip(lg.get("詳細", pd.Series(dtype=object)), parse_datetime_mixed(lg["日時"])):
+        m = re.search(r"元の番号 (\d+)", str(d))
+        if m:
+            out.setdefault(int(m.group(1)), []).append(t)
+    return out
+
+
+def _was_restored(restored, orig, deleted_at):
+    """消した後に「復活」の記録があれば戻してある"""
+    return any(pd.notna(x) and (pd.isna(deleted_at) or x >= deleted_at) for x in restored.get(int(orig), []))
+
+
+def load_deleted_games(df_all, table_no, limit=15):
+    """
+    この卓の、消したまま戻していない回 (新しく消した順)。最新を読む (画面を開いたときだけ呼ぶ)。
+    - deleted_scores の控え: 消したときの中身がそのまま残っている
+    - 控えを取り始める前 (2026-12-08 より前) に入力アプリで消した回: logs の文字から読み戻す。
+      日時が残っていないので、その卓で1つ前の番号の回の日時・セットで代わりにする (estimated)
+    保存の取り消しで消した回は出さない (入力欄に戻してあるので)。
+    """
+    _sheet_titles(refresh=True)
+    got = _batch_read([SHEET_DELETED, SHEET_LOG])
+    dels, logs = got[SHEET_DELETED], got[SHEET_LOG]
+    restored = _restored_times(logs)
+    out, kept = [], []
+    if not dels.empty and "GameNo" in dels.columns:
+        for d, t in zip(dels.to_dict("records"), parse_datetime_mixed(dels["削除日時"])):
+            no = pd.to_numeric(d.get("GameNo"), errors="coerce")
+            if pd.isna(no):
+                continue
+            kept.append((int(no), t))
+            if pd.to_numeric(d.get("TableNo"), errors="coerce") != table_no or _was_restored(restored, no, t):
+                continue
+            out.append({"orig": int(no), "deleted_at": t, "estimated": False, "detail": str(d.get("削除の詳細", "")),
+                        "row": {c: d.get(c, "") for c in EXPECTED_COLS}})
+    if not logs.empty and "操作" in logs.columns:
+        lg = logs[logs["操作"].astype(str).str.strip() == "削除"]
+        sc = df_all[df_all["TableNo"] == table_no] if not df_all.empty else df_all
+        for d, t in zip(lg.to_dict("records"), parse_datetime_mixed(lg["日時"])):
+            m = _LOG_DEL_RE.match(str(d.get("詳細", "")))
+            no = pd.to_numeric(d.get("GameNo"), errors="coerce")
+            if not m or pd.isna(no) or int(m.group(1)) != table_no:
+                continue
+            no = int(no)
+            # 控えがある (控えを取り始めてから消した) 回は上で出している
+            if any(k == no and (pd.isna(t) or pd.isna(kt) or abs((kt - t).total_seconds()) < 600) for k, kt in kept):
+                continue
+            if _was_restored(restored, no, t):
+                continue
+            row = _parse_game_text(m.group(3))
+            if row is None:
+                continue
+            ref = None
+            if not sc.empty:
+                before, after = sc[sc["GameNo"] < no], sc[sc["GameNo"] > no]
+                if not before.empty:
+                    ref = before.loc[before["GameNo"].idxmax()]
+                elif not after.empty:
+                    ref = after.loc[after["GameNo"].idxmin()]
+            when = ref["日時Obj"] if ref is not None and pd.notna(ref.get("日時Obj")) else t
+            row.update({"GameNo": no, "TableNo": table_no,
+                        "SetNo": ref["SetNo"] if ref is not None and pd.notna(ref.get("SetNo")) else 1,
+                        "日時": when.strftime("%Y-%m-%d %H:%M:%S") if pd.notna(when) else ""})
+            out.append({"orig": no, "deleted_at": t, "estimated": True, "detail": str(d.get("詳細", "")),
+                        "row": {c: row.get(c, "") for c in EXPECTED_COLS}})
+    out.sort(key=lambda e: e["deleted_at"] if pd.notna(e["deleted_at"]) else pd.Timestamp.min, reverse=True)
+    return out[:limit]
+
+
+def restore_deleted_game(entry, table_no):
+    """
+    消した回を score の末尾に1行追記して戻す。番号は元の GameNo (もう使われていれば 最大+1)。
+    logs に「復活」(詳細に「元の番号 N」) を書く。これが戻した印なので、書けなかったときはそう伝える。
+    Returns: (ok, game_no, err, warn)
+    """
+    try:
+        _sheet_titles(refresh=True)
+        logs = _batch_read([SHEET_LOG])[SHEET_LOG]
+        if _was_restored(_restored_times(logs), entry["orig"], entry["deleted_at"]):
+            return False, None, "この回はもう戻してあります（ほかの端末で戻した可能性があります）", None
+        ws = _get_ws(SHEET_SCORE)
+        header = _header(SHEET_SCORE, refresh=True)
+        col = header.index("GameNo") + 1
+        nos = pd.to_numeric(pd.Series(_with_retry(lambda: ws.col_values(col))[1:], dtype=object), errors="coerce")
+        no = int(entry["orig"]) if not (nos == int(entry["orig"])).any() else int(nos.max()) + 1
+        row = dict(entry["row"])
+        row["GameNo"] = no
+        _append(SHEET_SCORE, row, EXPECTED_COLS)
+        warn = None
+        try:
+            _append(SHEET_LOG, {"日時": now_jst().strftime("%Y-%m-%d %H:%M:%S"), "操作": LOG_RESTORE, "GameNo": no,
+                                "詳細": f"入力アプリ {int(table_no)}卓 元の番号 {int(entry['orig'])}: {_game_text(row)}"
+                                        + ("（日時は推定）" if entry.get("estimated") else "")}, LOG_COLS)
+        except Exception as e:
+            warn = f"戻しましたが、記録 (logs) に書けませんでした。もう一度「元に戻す」を押さないでください（{e}）"
+        clear_cache()
+        return True, no, None, warn
+    except Exception as e:
+        return False, None, f"{type(e).__name__}: {e}", None
 
 
 def collect_game_fee(table_no):
@@ -2359,7 +2509,8 @@ def _undo_save(offer):
     ss = st.session_state
     ss.pop("undo_offer", None)
     t = int(offer["table"])
-    ok, err = delete_score_row(offer["gno"], f"入力アプリ {t}卓 {offer['no']}回目 保存の取り消し: {offer['detail']}")
+    ok, err = delete_score_row(offer["gno"], f"入力アプリ {t}卓 {offer['no']}回目 保存の取り消し: {offer['detail']}",
+                               keep=False)
     if not ok:
         ss["save_notice"] = ("error", f"取り消せませんでした（「まちがいを直す」から消してください）: {err}")
         return
@@ -2773,6 +2924,7 @@ def page_input():
         render_fix_section(df_tbl, fees, closings_today=get_day_closings(load_closings(), today),
                            table_no=int(table_no), member_names=member_names, name_types=name_types,
                            month_names=month)
+    render_restore_section(df_all, int(table_no))
 
     # --- 上のカード・選手チップの中身 (ここまでで分かった内容で描く) ---
     fee_txt = f"未集金 {open_fee}枚" if open_fee else "未集金なし"
@@ -2970,7 +3122,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
 
         # 消す (確認つき)
         if ss.get("fix_del_confirm") == gno:
-            st.warning(f"{row['_no']}回目（{_game_text(row)}）を消します。元に戻せません。よろしいですか？")
+            st.warning(f"{row['_no']}回目（{_game_text(row)}）を消します。よろしいですか？（まちがえたときは、下の「消した回を元に戻す」から戻せます）")
             if not reason:
                 st.error("上の「直す・消す理由」に、消す理由を書いてください")
             with st.container(key="fix_del_btns"):
@@ -2996,6 +3148,80 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
                          help="入力のしすぎなど、この回そのものが無かったとき"):
                 ss["fix_del_confirm"] = gno
                 st.rerun()
+
+
+def _md_hm(t):
+    """12/8 06:19 の形"""
+    return f"{t.month}/{t.day} {t:%H:%M}"
+
+
+def render_restore_section(df_all, table_no):
+    """
+    「消した回を元に戻す」: この卓の、消したまま戻していない回を出し、選んだ回を score に戻す。
+    ボタンを押して開いたときだけシートを読む (いつもの画面の読み込みは増やさない)。
+    """
+    ss = st.session_state
+    open_key = f"restore_open_{table_no}"
+    if not ss.get(open_key):
+        st.button("消した回を元に戻す", key=f"restore_open_btn_{table_no}", use_container_width=True,
+                  on_click=lambda: ss.update({open_key: True}),
+                  help="まちがえて消した回を、消す前の内容で着順表に戻します")
+        return
+    _step_label("消した回を元に戻す", f"{table_mark(table_no)} {table_no}卓・新しく消した順")
+    try:
+        items = load_deleted_games(df_all, table_no)
+    except Exception as e:
+        st.error(f"消した回を読めませんでした: {type(e).__name__}: {e}")
+        items = []
+    if not items:
+        st.caption("この卓で消したまま戻していない回はありません")
+    confirm = ss.get("restore_confirm")
+    for i, e in enumerate(items):
+        r = e["row"]
+        played = parse_datetime_mixed(pd.Series([r.get("日時", "")])).iloc[0]
+        order = sorted(SEATS, key=lambda x: _int_rank(r.get(f"{x}着順")) or 9)
+        names = " → ".join(display_name(str(r.get(f"{x}さん", "")).strip()) for x in order)
+        memo = "・".join(note_tags(r.get("備考", "")))
+        m = re.search(r"理由: (.*)$", e["detail"])
+        notes = []
+        if pd.notna(e["deleted_at"]):
+            notes.append(f"{_md_hm(e['deleted_at'])} に消した")
+        if m:
+            notes.append(f"理由: {m.group(1)}")
+        if e["estimated"]:
+            notes.append("時刻は記録が無いので、1つ前の回の時刻で戻します")
+        when = f"{_md_hm(played)} の回" if pd.notna(played) else "日時不明の回"
+        st.markdown(_html(
+            f'<div class="restore-item"><div class="restore-when">{when}</div>'
+            f'<div class="restore-names">{html_escape(names)}'
+            + (f' <span class="restore-note">（{html_escape(memo)}）</span>' if memo else "")
+            + f'</div><div class="restore-note">{html_escape(" ／ ".join(notes))}</div></div>'),
+            unsafe_allow_html=True)
+        ident = f"{e['orig']}_{i}"
+        if confirm != ident:
+            st.button("元に戻す", key=f"restore_pick_{table_no}_{ident}", use_container_width=True,
+                      on_click=lambda v=ident: ss.update({"restore_confirm": v}))
+            continue
+        st.warning(f"{when}（{names}）を着順表に戻します。よろしいですか？")
+        c1, c2 = st.columns(2)
+        with c1:
+            st.button("やめる", key=f"restore_no_{table_no}_{ident}", use_container_width=True,
+                      on_click=lambda: ss.pop("restore_confirm", None))
+        with c2:
+            do = st.button("戻す", key=f"restore_yes_{table_no}_{ident}", type="primary", use_container_width=True)
+        if do:
+            with st.spinner("保存中..."):
+                ok, no, err, warn = restore_deleted_game(e, table_no)
+            ss.pop("restore_confirm", None)
+            if ok:
+                ss["input_flash"] = f"{table_no}卓の {when}（{names}）を元に戻しました"
+                if warn:
+                    ss["save_notice"] = ("error", warn)
+                st.rerun()
+            else:
+                st.error(f"戻せませんでした: {err}")
+    st.button("閉じる", key=f"restore_close_{table_no}", use_container_width=True,
+              on_click=lambda: (ss.pop(open_key, None), ss.pop("restore_confirm", None)))
 
 
 def render_fee_collect_section(df_all, fees, table_no, today):
