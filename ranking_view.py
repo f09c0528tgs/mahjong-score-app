@@ -1587,9 +1587,10 @@ def _was_restored(restored, orig, deleted_at):
     return any(pd.notna(x) and (pd.isna(deleted_at) or x >= deleted_at) for x in restored.get(int(orig), []))
 
 
-def load_deleted_games(df_all, table_no, limit=15):
+def load_deleted_games(df_all, table_no, today=None, limit=15):
     """
     この卓の、消したまま戻していない回 (新しく消した順)。最新を読む (画面を開いたときだけ呼ぶ)。
+    today (論理日付) を渡すと、その営業日に消した回だけにする (消した時刻の論理日付で判断。2026-12-08〜)。
     - deleted_scores の控え: 消したときの中身がそのまま残っている
     - 控えを取り始める前 (2026-12-08 より前) に入力アプリで消した回: logs の文字から読み戻す。
       日時が残っていないので、その卓で1つ前の番号の回の日時・セットで代わりにする (estimated)
@@ -1640,6 +1641,10 @@ def load_deleted_games(df_all, table_no, limit=15):
                         "日時": when.strftime("%Y-%m-%d %H:%M:%S") if pd.notna(when) else ""})
             out.append({"orig": no, "deleted_at": t, "estimated": True, "detail": str(d.get("詳細", "")),
                         "row": {c: row.get(c, "") for c in EXPECTED_COLS}})
+    if today is not None:
+        dts = df_all["日時Obj"] if not df_all.empty and "日時Obj" in df_all.columns else None
+        ct = load_close_times()
+        out = [e for e in out if pd.notna(e["deleted_at"]) and logical_date_at(e["deleted_at"], dts, ct) == today]
     out.sort(key=lambda e: e["deleted_at"] if pd.notna(e["deleted_at"]) else pd.Timestamp.min, reverse=True)
     return out[:limit]
 
@@ -2924,7 +2929,7 @@ def page_input():
         render_fix_section(df_tbl, fees, closings_today=get_day_closings(load_closings(), today),
                            table_no=int(table_no), member_names=member_names, name_types=name_types,
                            month_names=month)
-    render_restore_section(df_all, int(table_no))
+    render_restore_section(df_all, int(table_no), today)
 
     # --- 上のカード・選手チップの中身 (ここまでで分かった内容で描く) ---
     fee_txt = f"未集金 {open_fee}枚" if open_fee else "未集金なし"
@@ -3155,9 +3160,9 @@ def _md_hm(t):
     return f"{t.month}/{t.day} {t:%H:%M}"
 
 
-def render_restore_section(df_all, table_no):
+def render_restore_section(df_all, table_no, today):
     """
-    「消した回を元に戻す」: この卓の、消したまま戻していない回を出し、選んだ回を score に戻す。
+    「消した回を元に戻す」: この卓で今日 (今の営業日) 消したまま戻していない回を出し、選んだ回を score に戻す。
     ボタンを押して開いたときだけシートを読む (いつもの画面の読み込みは増やさない)。
     """
     ss = st.session_state
@@ -3167,14 +3172,14 @@ def render_restore_section(df_all, table_no):
                   on_click=lambda: ss.update({open_key: True}),
                   help="まちがえて消した回を、消す前の内容で着順表に戻します")
         return
-    _step_label("消した回を元に戻す", f"{table_mark(table_no)} {table_no}卓・新しく消した順")
+    _step_label("消した回を元に戻す", f"{table_mark(table_no)} {table_no}卓・今日消した回")
     try:
-        items = load_deleted_games(df_all, table_no)
+        items = load_deleted_games(df_all, table_no, today)
     except Exception as e:
         st.error(f"消した回を読めませんでした: {type(e).__name__}: {e}")
         items = []
     if not items:
-        st.caption("この卓で消したまま戻していない回はありません")
+        st.caption("この卓で今日消した回はありません")
     confirm = ss.get("restore_confirm")
     for i, e in enumerate(items):
         r = e["row"]
