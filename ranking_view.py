@@ -13,7 +13,7 @@ import re
 import time
 import streamlit as st
 import pandas as pd
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, date, timedelta, timezone, time as dt_time
 from name_sheet import NAME_SHEET_HTML, NAME_SHEET_CSS, NAME_SHEET_JS
 
 JST = timezone(timedelta(hours=9), 'JST')
@@ -675,8 +675,8 @@ hr { border-color: var(--border) !important; }
 .reg-type { font-size: 0.78rem; font-weight: 700; color: var(--brown); }
 .reg-date { font-size: 0.75rem; color: var(--text-muted); font-family: var(--mono); }
 
-/* ---------- まちがいを直す ---------- */
-.st-key-fix_box {
+/* ---------- まちがいを直す (中間締めを後から入れる欄も同じ枠) ---------- */
+.st-key-fix_box, [class*="st-key-mid_ins_box_"] {
     background: var(--bg-card); border: 2px solid var(--brown); border-radius: var(--radius);
     padding: 0.6rem 0.8rem 0.8rem;
 }
@@ -1816,6 +1816,62 @@ def do_closing(kind):
             "日時": now_jst().strftime("%Y-%m-%d %H:%M:%S"),
             "論理日付": "'" + today.isoformat(),   # 文字のまま保存する (日付に変換されないように)
             "種類": kind,
+            "LastGameNo": last_no,
+            "回数": c["games"],
+            **{t: c["tops"][t] for t in TYPE_BUTTON_ORDER},
+            "不明": c["unknown"],
+        }
+        _ensure_sheet(SHEET_CLOSE, CLOSE_COLS)
+        _append(SHEET_CLOSE, new_row, CLOSE_COLS)
+        clear_cache()
+        return True, None, c
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}", None
+
+
+def _mid_when(target_date, t):
+    """中間締めを後から入れるときの時刻。9時より前はその営業日の次の暦日 (夜中)。その分の最後 (59秒) にする"""
+    d = target_date + timedelta(days=1) if t.hour < LOGICAL_DAY_HOUR else target_date
+    return pd.Timestamp(datetime.combine(d, t.replace(second=59, microsecond=0)))
+
+
+def _mid_scope(df_day, when):
+    """
+    時刻 when までに記録した回で中間締めにしたときの (LastGameNo, 中間締めまでの回)。
+    締めの区切りは GameNo なので、when までの回の最大の GameNo 以下を全部入れる (画面の締めの表と同じ数え方)
+    """
+    if df_day.empty or "日時Obj" not in df_day.columns:
+        return None, df_day.iloc[0:0]
+    sel = df_day[df_day["日時Obj"] <= when]
+    if sel.empty:
+        return None, df_day.iloc[0:0]
+    last_no = int(pd.to_numeric(sel["GameNo"], errors="coerce").max())
+    return last_no, df_day[pd.to_numeric(df_day["GameNo"], errors="coerce") <= last_no]
+
+
+def insert_mid_closing(target_date, when):
+    """
+    中間締めをし忘れた日に、選んだ時刻 (when) で中間締めを後から入れる (day_closings に1行追記。日時 = when)。
+    1日締めが済んでいる日にも入れられる (1日締めより前の時刻だけ)。Returns: (ok, message, counts or None)
+    """
+    try:
+        df_score, closings, _ = _read_score_and_close_fresh()
+        done = get_day_closings(closings, target_date)
+        if CLOSE_MID in done:
+            return False, "この日の中間締めはもう入っています（ほかの端末で入れた可能性があります）", None
+        day = done.get(CLOSE_DAY)
+        if day:
+            day_t = parse_datetime_mixed(pd.Series([str(day["日時"])])).iloc[0]
+            if pd.notna(day_t) and when >= day_t:
+                return False, f"1日締め（{day_t:%H:%M}）より前の時刻にしてください", None
+        last_no, scope = _mid_scope(get_games_by_date(df_score, target_date), when)
+        if last_no is None:
+            return False, "この時刻までに記録した回がありません", None
+        c = count_tops(scope)
+        new_row = {
+            "日時": when.strftime("%Y-%m-%d %H:%M:%S"),
+            "論理日付": "'" + target_date.isoformat(),
+            "種類": CLOSE_MID,
             "LastGameNo": last_no,
             "回数": c["games"],
             **{t: c["tops"][t] for t in TYPE_BUTTON_ORDER},
@@ -3127,7 +3183,7 @@ def render_fix_section(df_tbl, fees, closings_today, table_no, member_names, nam
 
         # 消す (確認つき)
         if ss.get("fix_del_confirm") == gno:
-            st.warning(f"{row['_no']}回目（{_game_text(row)}）を消します。よろしいですか？（まちがえたときは、下の「消した回を元に戻す」から戻せます）")
+            st.warning(f"{row['_no']}回目（{_game_text(row)}）を消します。よろしいですか？（まちがえたときは、下の「消したデータ一覧」から戻せます）")
             if not reason:
                 st.error("上の「直す・消す理由」に、消す理由を書いてください")
             with st.container(key="fix_del_btns"):
@@ -3168,11 +3224,11 @@ def render_restore_section(df_all, table_no, today):
     ss = st.session_state
     open_key = f"restore_open_{table_no}"
     if not ss.get(open_key):
-        st.button("消した回を元に戻す", key=f"restore_open_btn_{table_no}", use_container_width=True,
+        st.button("消したデータ一覧", key=f"restore_open_btn_{table_no}", use_container_width=True,
                   on_click=lambda: ss.update({open_key: True}),
                   help="まちがえて消した回を、消す前の内容で着順表に戻します")
         return
-    _step_label("消した回を元に戻す", f"{table_mark(table_no)} {table_no}卓・今日消した回")
+    _step_label("消したデータ一覧", f"{table_mark(table_no)} {table_no}卓・今日消した回")
     try:
         items = load_deleted_games(df_all, table_no, today)
     except Exception as e:
@@ -3518,6 +3574,74 @@ def _on_close_dialog_dismiss():
     st.session_state.pop("close_dialog", None)
 
 
+def _render_mid_insert(df_day, target_date, day, tab):
+    """
+    「中間締めを後から入れる」: 押し忘れたときに、時刻を選んで中間締めを入れる (2026-12-10〜)。
+    選んだ時刻までに記録した回が「中間締めまで」になる。入れる前に、その時刻で区切った回数とトップ回数を見せる。
+    """
+    ss = st.session_state
+    key = f"mid_ins_{tab}_{target_date.isoformat()}"
+    if not ss.get(key):
+        st.button("中間締めを後から入れる（時刻を選ぶ）", key=f"{key}_open", use_container_width=True,
+                  on_click=lambda: ss.update({key: True}),
+                  help="中間締めを押し忘れたときに。選んだ時刻までに記録した回で中間締めにします")
+        return
+    with st.container(key=f"mid_ins_box_{tab}"):
+        st.markdown(_html('<div class="fix-head">中間締めを後から入れる</div>'), unsafe_allow_html=True)
+        tkey = f"{key}_t"
+        ss.setdefault(tkey, dt_time(21, 0))
+        t = st.time_input("中間締めの時刻（この時刻までに記録した回が「中間締めまで」になります）", key=tkey, step=60)
+        when = _mid_when(target_date, t)
+        last_no, scope = _mid_scope(df_day, when)
+        err = None
+        if day:
+            day_t = parse_datetime_mixed(pd.Series([str(day["日時"])])).iloc[0]
+            if pd.notna(day_t) and when >= day_t:
+                err = f"1日締め（{day_t:%H:%M}）より前の時刻にしてください"
+        if err is None and last_no is None:
+            err = "この時刻までに記録した回がありません"
+        if err:
+            st.error(err)
+        else:
+            after = df_day[pd.to_numeric(df_day["GameNo"], errors="coerce") > last_no]
+            if day:
+                after = after[pd.to_numeric(after["GameNo"], errors="coerce") <= int(day["LastGameNo"])]
+            fees = load_fee_collections()
+            lines = ""
+            for tno in sorted(df_day["TableNo"].unique()):
+                df_t = df_day[df_day["TableNo"] == tno]
+                o = _sheet_order(df_t, get_fee_cuts(fees, tno))
+                inside = o[pd.to_numeric(o["GameNo"], errors="coerce") <= last_no]
+                if inside.empty:
+                    txt = "まだ0回"
+                else:
+                    r = inside.loc[inside["_no"].idxmax()]
+                    tt = r.get("日時Obj")
+                    txt = f"{int(r['_no'])}回目{f'（{tt:%H:%M}）' if pd.notna(tt) else ''}まで"
+                lines += f'<div class="fee-line"><span>{table_tag_html(tno)}</span><span>{txt}</span></div>'
+            st.markdown(_close_card_html(
+                f"{when:%H:%M} で中間締めにすると", f"全卓 {len(scope)}回",
+                [("中間締めまで", scope), ("中間締めのあと", after, scope)], False) + _html(lines),
+                unsafe_allow_html=True)
+        c1, c2 = st.columns(2)
+        with c1:
+            st.button("やめる", key=f"{key}_no", use_container_width=True,
+                      on_click=lambda: (ss.pop(key, None), ss.pop(tkey, None)))
+        with c2:
+            do = st.button("この時刻で中間締めを入れる", key=f"{key}_do", type="primary",
+                           use_container_width=True, disabled=bool(err))
+        if do and not err:
+            with st.spinner("保存中..."):
+                ok, msg, c = insert_mid_closing(target_date, when)
+            if ok:
+                ss.pop(key, None)
+                ss.pop(tkey, None)
+                ss["close_flash"] = f"{when:%H:%M} の中間締めを入れました（{c['games']}回分）"
+                st.rerun()
+            else:
+                st.error(f"中間締めを入れられませんでした: {msg}")
+
+
 def render_closing_section(df_day, closings, target_date, editable=True):
     """
     中間締め・1日締めの欄。締めた時点までの対局で、各タイプのトップ回数を一覧にする。
@@ -3546,7 +3670,7 @@ def render_closing_section(df_day, closings, target_date, editable=True):
 
     _step_label("締め（トップ回数とゲーム代）", "全卓の合計")
     msg = ss.pop("close_flash", None)
-    if msg and editable:
+    if msg:
         st.toast(msg, icon="✅")
 
     if day:
@@ -3605,6 +3729,10 @@ def render_closing_section(df_day, closings, target_date, editable=True):
                               type="primary" if kind == CLOSE_DAY and mid else "secondary",
                               on_click=_open, args=(kind, True))
 
+    # --- 中間締めを押し忘れたとき: 時刻を選んで後から入れる (今日の着順表、または1日締めが済んだ日の過去の着順表) ---
+    if not mid and not df_day.empty and (editable or day):
+        _render_mid_insert(df_day, target_date, day, tab)
+
     dlg = ss.get("close_dialog")
     if dlg and dlg["tab"] == tab and dlg["date"] == target_date.isoformat():
         kind, confirm = dlg["kind"], dlg["confirm"]
@@ -3616,6 +3744,18 @@ def render_closing_section(df_day, closings, target_date, editable=True):
             st.dialog(title, width="large", on_dismiss=_on_close_dialog_dismiss)(_close_dialog)(
                 df_day, target_date, kind, confirm, mid_no, day_no,
                 _hhmm(rec["日時"]) if rec else "", str(rec["日時"]) if rec else "")
+
+    # 1日締めが済んだあとでも、中間締めだけ取り消せる (後から入れた時刻を間違えたときなど)
+    if mid and day:
+        if st.button("中間締めを取り消す", key=f"close_undo_mid_{tab}", use_container_width=True,
+                     help="中間締めだけを消します。1日締めと対局の記録はそのままです。"):
+            with st.spinner("保存中..."):
+                ok, err = undo_closing(CLOSE_MID, target_date)
+            if ok:
+                ss["close_flash"] = "中間締めを取り消しました"
+                st.rerun()
+            else:
+                st.error(f"取り消せませんでした: {err}")
 
     if not editable:
         return
