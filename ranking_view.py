@@ -1793,15 +1793,16 @@ def _read_score_and_close_fresh():
     return df_score, _clean_close_df(got[SHEET_CLOSE]), close_times
 
 
-def do_closing(kind):
+def do_closing(kind, target_date=None, at=None):
     """
     今日の中間締め / 1日締めを記録する (day_closings に1行追記)。
     他の端末の入力を取りこぼさないよう、成績も締めの記録も最新を読み直してから決める。
+    target_date / at を渡すと、その営業日を、その日時で締めたことにする (12時の自動の1日締め用)。
     Returns: (ok, message, counts or None)
     """
     try:
         df_score, closings, close_times = _read_score_and_close_fresh()
-        today = get_today_logical_date(df_score, close_times)
+        today = target_date or get_today_logical_date(df_score, close_times)
         done = get_day_closings(closings, today)
         if kind in done:
             return False, f"今日の{kind}はもう済んでいます（ほかの端末で押された可能性があります）", None
@@ -1813,7 +1814,7 @@ def do_closing(kind):
         last_no = int(df_day["GameNo"].max())
         c = count_tops(df_day)
         new_row = {
-            "日時": now_jst().strftime("%Y-%m-%d %H:%M:%S"),
+            "日時": (at or now_jst()).strftime("%Y-%m-%d %H:%M:%S"),
             "論理日付": "'" + today.isoformat(),   # 文字のまま保存する (日付に変換されないように)
             "種類": kind,
             "LastGameNo": last_no,
@@ -1883,6 +1884,58 @@ def insert_mid_closing(target_date, when):
         return True, None, c
     except Exception as e:
         return False, f"{type(e).__name__}: {e}", None
+
+
+# --- 12時の自動の1日締め (2026-12-10〜) ---
+# 1日締めをしないまま次の日の12時を過ぎると、日付は強制的に切り替わる (LOGICAL_CARRY_HOURS)。そのときに、前の営業日の
+# 1日締めも自動で記録する。日時は切り替わった時刻 (次の日の 12:00:00) にするので、どの対局の日付も変わらない
+# (12時より前の対局は前の日のまま、12時より後は次の日)。だれかが入力アプリを開いたときに確かめて記録する
+# (アプリを開くまでは記録されないが、日付の決まりは同じなので、どちらの画面の日付も変わらない)。
+AUTO_CLOSE_HOUR = LOGICAL_DAY_HOUR + LOGICAL_CARRY_HOURS   # 12時
+AUTO_CLOSE_LOOKBACK_DAYS = 3   # これより前の日は自動で締めない (締めの仕組みを入れる前の日を締めないように)
+
+
+@st.cache_resource(show_spinner=False)
+def _auto_close_state():
+    import threading
+    return {"lock": threading.Lock(), "tried": set()}
+
+
+def _is_auto_close(rec):
+    """自動の1日締めか (日時がちょうど 12:00:00)"""
+    t = parse_datetime_mixed(pd.Series([str(rec.get("日時", "")).strip()])).iloc[0]
+    return pd.notna(t) and (t.hour, t.minute, t.second) == (AUTO_CLOSE_HOUR, 0, 0)
+
+
+def auto_close_previous_day():
+    """
+    1日締めがまだの、いちばん新しい前の営業日 (今日より前で対局のある日) を、次の日の12時を過ぎていれば自動で締める。
+    同じ日は1つのサーバーで1回だけ試す (失敗したら、次にアプリを起動し直すまで試さない)。
+    Returns: 締めた日 (date) か None
+    """
+    try:
+        df = load_score_data()
+        if df.empty:
+            return None
+        today = get_today_logical_date(df)
+        days = df.loc[df["論理日付"] < today, "論理日付"]
+        if days.empty:
+            return None
+        d = max(days)
+        if (today - d).days > AUTO_CLOSE_LOOKBACK_DAYS or CLOSE_DAY in get_day_closings(load_closings(), d):
+            return None
+        at = datetime.combine(d + timedelta(days=1), dt_time(AUTO_CLOSE_HOUR, 0))
+        if now_jst() < at:
+            return None
+        state = _auto_close_state()
+        with state["lock"]:
+            if d in state["tried"]:
+                return None
+            state["tried"].add(d)
+            ok, _, _ = do_closing(CLOSE_DAY, target_date=d, at=at)
+        return d if ok else None
+    except Exception:
+        return None
 
 
 def undo_closing(kind, target_date):
@@ -3674,9 +3727,10 @@ def render_closing_section(df_day, closings, target_date, editable=True):
         st.toast(msg, icon="✅")
 
     if day:
-        status = f"✅ 1日締め {_hhmm(day['日時'])}"
+        day_hm = _hhmm(day['日時']) + ("（自動）" if _is_auto_close(day) else "")
+        status = f"✅ 1日締め {day_hm}"
         if mid:
-            status = f"✅ 中間締め {_hhmm(mid['日時'])} ／ 1日締め {_hhmm(day['日時'])}"
+            status = f"✅ 中間締め {_hhmm(mid['日時'])} ／ 1日締め {day_hm}"
             parts = [("1日合計", part(hi=day_no)), ("中間締めまで", part(hi=mid_no)),
                      ("中間締めのあと", part(lo=mid_no, hi=day_no), part(hi=mid_no))]
         else:
@@ -4083,6 +4137,9 @@ def main():
     # 名前を選ぶたび・保存するたびに毎回すべて作り直していて遅かった。今は選んでいる画面だけを作る。
     ss = st.session_state
     _keep_inputs()
+    closed = auto_close_previous_day()
+    if closed:
+        st.toast(f"{closed.month}/{closed.day} の1日締めがまだだったので、12時で自動で1日締めをしました", icon="✅")
     ss.setdefault("nav_last", NAV_PAGES[0])
     if ss.get("nav_page") not in NAV_PAGES:
         ss["nav_page"] = ss["nav_last"]
