@@ -11,3 +11,15 @@ __pycache__/
 
 # 分析用に書き出したデータ (お客さんの名前が入るので公開リポジトリに載せない)
 *.csv
+
+# 新しいアプリ (web/) の接続情報と、作業で作られるもの
+web/.env*
+!web/.env.example
+node_modules/
+web/.next/
+web/.open-next/
+web/.wrangler/
+
+# お店の Excel (お客さんの名前・売上が入るので公開リポジトリに載せない)
+*.xlsx
+*.xls
