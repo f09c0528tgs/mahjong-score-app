@@ -23,12 +23,31 @@ export function useParam() {
 }
 
 /** 選ぶ欄 (st.selectbox)。def を選ぶと URL から消す */
-export function ParamSelect({ label, name, value, options, def, labels }: { label: string; name: string; value: string; options: string[]; def?: string; labels?: Record<string, string> }) {
+export function ParamSelect({
+  label,
+  name,
+  value,
+  options,
+  def,
+  labels,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  options: string[];
+  def?: string;
+  labels?: Record<string, string>;
+}) {
   const { set, pending } = useParam();
   return (
     <label style={{ opacity: pending ? 0.6 : 1 }}>
       <div className="wlabel">{label}</div>
-      <select value={value} onChange={(e) => set({ [name]: e.target.value === def ? null : e.target.value })}>
+      <select
+        value={value}
+        onChange={(e) =>
+          set({ [name]: e.target.value === def ? null : e.target.value })
+        }
+      >
         {options.map((o) => (
           <option key={o} value={o}>
             {labels?.[o] ?? o}
@@ -40,7 +59,21 @@ export function ParamSelect({ label, name, value, options, def, labels }: { labe
 }
 
 /** 数を入れる欄 (st.number_input)。入れ終わったら (欄を離れたら) 反映 */
-export function ParamNumber({ label, name, value, def, min = 1, max }: { label: string; name: string; value: number; def: number; min?: number; max?: number }) {
+export function ParamNumber({
+  label,
+  name,
+  value,
+  def,
+  min = 1,
+  max,
+}: {
+  label: string;
+  name: string;
+  value: number;
+  def: number;
+  min?: number;
+  max?: number;
+}) {
   const { set, pending } = useParam();
   const [text, setText] = useState(String(value));
   const [shown, setShown] = useState(value);
@@ -72,29 +105,121 @@ export function ParamNumber({ label, name, value, def, min = 1, max }: { label: 
   );
 }
 
+/** つまみで数を選ぶ欄 (st.slider)。指を離したら反映 */
+export function ParamSlider({
+  label,
+  name,
+  value,
+  def,
+  min,
+  max,
+}: {
+  label: string;
+  name: string;
+  value: number;
+  def: number;
+  min: number;
+  max: number;
+}) {
+  const { set, pending } = useParam();
+  const [cur, setCur] = useState(value);
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setCur(value);
+  }
+  const commit = () => {
+    if (cur !== value) set({ [name]: cur === def ? null : String(cur) });
+  };
+  return (
+    <label className="slider" style={{ opacity: pending ? 0.6 : 1 }}>
+      <div className="wlabel">{label}</div>
+      <div className="slider-val">{cur}</div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={cur}
+        onChange={(e) => setCur(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <div className="slider-ends">
+        <span>{min}</span>
+        <span>{max}</span>
+      </div>
+    </label>
+  );
+}
+
 /** 期間 (開始日〜終了日) を選ぶ欄 (st.date_input の範囲) */
-export function ParamDateRange({ label, from, to, min, max }: { label: string; from: string; to: string; min: string; max: string }) {
+export function ParamDateRange({
+  label,
+  from,
+  to,
+  min,
+  max,
+}: {
+  label: string;
+  from: string;
+  to: string;
+  min: string;
+  max: string;
+}) {
   const { set, pending } = useParam();
   return (
     <div style={{ opacity: pending ? 0.6 : 1 }}>
       <div className="wlabel">{label}</div>
       <div className="date-range">
-        <input type="date" aria-label="開始日" value={from} min={min} max={max} onChange={(e) => e.target.value && set({ from: e.target.value })} />
+        <input
+          type="date"
+          aria-label="開始日"
+          value={from}
+          min={min}
+          max={max}
+          onChange={(e) => e.target.value && set({ from: e.target.value })}
+        />
         <span>〜</span>
-        <input type="date" aria-label="終了日" value={to} min={min} max={max} onChange={(e) => e.target.value && set({ to: e.target.value })} />
+        <input
+          type="date"
+          aria-label="終了日"
+          value={to}
+          min={min}
+          max={max}
+          onChange={(e) => e.target.value && set({ to: e.target.value })}
+        />
       </div>
     </div>
   );
 }
 
 /** 1つ選ぶボタン (st.radio) */
-export function ParamRadio({ name, value, options, def }: { name: string; value: string; options: string[]; def: string }) {
+export function ParamRadio({
+  name,
+  value,
+  options,
+  def,
+}: {
+  name: string;
+  value: string;
+  options: string[];
+  def: string;
+}) {
   const { set, pending } = useParam();
   return (
-    <div className="radio" role="radiogroup" style={{ opacity: pending ? 0.6 : 1 }}>
+    <div
+      className="radio"
+      role="radiogroup"
+      style={{ opacity: pending ? 0.6 : 1 }}
+    >
       {options.map((o) => (
         <label key={o}>
-          <input type="radio" checked={o === value} onChange={() => set({ [name]: o === def ? null : o })} />
+          <input
+            type="radio"
+            checked={o === value}
+            onChange={() => set({ [name]: o === def ? null : o })}
+          />
           {o}
         </label>
       ))}
@@ -103,7 +228,17 @@ export function ParamRadio({ name, value, options, def }: { name: string; value:
 }
 
 /** 複数選ぶ欄 (st.multiselect)。押すと付け外し */
-export function ParamMulti({ label, name, values, options }: { label: string; name: string; values: string[]; options: string[] }) {
+export function ParamMulti({
+  label,
+  name,
+  values,
+  options,
+}: {
+  label: string;
+  name: string;
+  values: string[];
+  options: string[];
+}) {
   const { set, pending } = useParam();
   const on = new Set(values);
   return (
@@ -116,7 +251,9 @@ export function ParamMulti({ label, name, values, options }: { label: string; na
             key={o}
             aria-pressed={on.has(o)}
             onClick={() => {
-              const next = on.has(o) ? values.filter((x) => x !== o) : [...values, o];
+              const next = on.has(o)
+                ? values.filter((x) => x !== o)
+                : [...values, o];
               set({ [name]: next.length ? next.join(",") : "-" });
             }}
           >
@@ -129,13 +266,25 @@ export function ParamMulti({ label, name, values, options }: { label: string; na
 }
 
 /** タブ (st.tabs)。選んだタブは、画面を作り直しても覚えている */
-export function Tabs({ labels, panels }: { labels: string[]; panels: ReactNode[] }) {
+export function Tabs({
+  labels,
+  panels,
+}: {
+  labels: string[];
+  panels: ReactNode[];
+}) {
   const [cur, setCur] = useState(0);
   return (
     <div>
       <div className="tabs-list" role="tablist">
         {labels.map((l, i) => (
-          <button key={l} type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)}>
+          <button
+            key={l}
+            type="button"
+            role="tab"
+            aria-selected={i === cur}
+            onClick={() => setCur(i)}
+          >
             {l}
           </button>
         ))}

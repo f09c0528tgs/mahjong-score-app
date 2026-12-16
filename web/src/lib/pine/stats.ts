@@ -276,7 +276,7 @@ export const isStaffCat = (name: string) =>
   name.toLowerCase().endsWith("s") ? "staff" : "guest";
 
 /** 連続記録とその期間 (ランキングの「達成期間」用に、いちばん長かったときの最初と最後の回の日時) */
-function streakStats(rs: Rec[]) {
+function streakStats(rs: Rec[], shortDates = false) {
   const ranks = rs.map((r) => r.rank);
   const days = rs.map((r) => r.date);
   let three = 0,
@@ -319,6 +319,9 @@ function streakStats(rs: Rec[]) {
     if (!sp) return "";
     const d1 = rs[sp[0]].at.slice(0, 10).replaceAll("-", "/"),
       d2 = rs[sp[1]].at.slice(0, 10).replaceAll("-", "/");
+    // 月間成績は「MM/DD」(年なし。Streamlit 版の compute_period_basic_stats と同じ)
+    if (shortDates)
+      return d1 === d2 ? d1.slice(5) : `${d1.slice(5)}〜${d2.slice(5)}`;
     if (d1 === d2) return d1;
     if (d1.slice(0, 4) === d2.slice(0, 4)) return `${d1}〜${d2.slice(5)}`;
     return `${d1}〜${d2}`;
@@ -399,6 +402,7 @@ const mean = (a: number[]) =>
 export function allPlayerStats(
   byName: Map<string, Rec[]>,
   ratings?: Map<string, Rating>,
+  shortDates = false,
 ): PlayerStat[] {
   const out: PlayerStat[] = [];
   for (const name of [...byName.keys()].sort()) {
@@ -407,7 +411,7 @@ export function allPlayerStats(
     const games = ranks.length;
     const first = ranks.filter((r) => r === 1).length;
     const third = ranks.filter((r) => r === 3).length;
-    const st = streakStats(rs);
+    const st = streakStats(rs, shortDates);
     const days = new Set(rs.map((r) => r.date)).size;
     const row: PlayerStat = {
       name,
@@ -707,15 +711,13 @@ export function top5Items(
       fmt: p2,
       ok: (r) => n(r, "last_after_last_samples") >= 10,
     },
-    ...["A客", "AS", "B客", "BS"]
-      .filter(has)
-      .map((t) => ({
-        col: `avg_rank_${t}`,
-        label: `🎯 平均着順 (${t})`,
-        asc: true,
-        fmt: f3,
-        ok: (r: PlayerStat) => n(r, `games_${t}`) >= 10,
-      })),
+    ...["A客", "AS", "B客", "BS"].filter(has).map((t) => ({
+      col: `avg_rank_${t}`,
+      label: `🎯 平均着順 (${t})`,
+      asc: true,
+      fmt: f3,
+      ok: (r: PlayerStat) => n(r, `games_${t}`) >= 10,
+    })),
     ...SEATS.map((s) => ({
       col: `avg_rank_seat_${s}`,
       label: `💺 平均着順 (${s}席)`,

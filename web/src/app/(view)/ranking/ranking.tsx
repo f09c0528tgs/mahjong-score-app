@@ -19,6 +19,7 @@ import {
   ParamMulti,
   ParamNumber,
   ParamRadio,
+  ParamSlider,
   ParamSelect,
   Tabs,
 } from "../params";
@@ -35,23 +36,28 @@ const n = (r: PlayerStat, c: string) =>
   r[c] === null || r[c] === undefined ? null : Number(r[c]);
 
 /** お客さん・スタッフを横に並べる */
-function Split<T>({
+export function Split<T>({
   g,
   s,
   render,
+  titles = ["🧑‍🤝‍🧑 お客さん Top20", "👔 スタッフ Top20"],
+  head = "h4",
 }: {
   g: T;
   s: T;
   render: (x: T) => ReactNode;
+  titles?: [string, string];
+  head?: "h3" | "h4" | "strong";
 }) {
+  const H = head;
   return (
     <div className="split2">
       <div>
-        <h4>🧑‍🤝‍🧑 お客さん Top20</h4>
+        <H>{titles[0]}</H>
         {render(g)}
       </div>
       <div>
-        <h4>👔 スタッフ Top20</h4>
+        <H>{titles[1]}</H>
         {render(s)}
       </div>
     </div>
@@ -303,7 +309,7 @@ function Best100({ rows }: { rows: PlayerStat[] }) {
 }
 
 // ===== ランキングPT総合 =====
-function PtBreakdown({ e }: { e: PtEntry }) {
+export function PtBreakdown({ e }: { e: PtEntry }) {
   if (!e.breakdown.length)
     return <div className="caption">ランクイン項目なし</div>;
   return (
@@ -334,55 +340,79 @@ function PtBreakdown({ e }: { e: PtEntry }) {
   );
 }
 
+const PT_ITEMS = [
+  "📊 打数",
+  "🥇 平均着順",
+  "👑 トップ率",
+  "🛡 ラス回避率",
+  "🔥 最長連勝",
+  "🛡️ 最長連続ラス回避",
+  "⭐ 5連勝以上回数",
+  "🌟 ベスト100半荘",
+];
+
+/** ランキングPTの説明 (8項目と順位別ポイント) */
+export function PtInfo({ title }: { title: string }) {
+  return (
+    <div className="rankpt-info-panel">
+      <div className="rankpt-section-title">{title}</div>
+      <div className="rankpt-items">
+        {PT_ITEMS.map((x) => (
+          <span key={x} className="rankpt-item">
+            {x}
+          </span>
+        ))}
+      </div>
+      <div className="rankpt-divider" />
+      <div className="rankpt-section-title">💎 順位別ポイント</div>
+      <div className="pts">
+        <span className="rankpt-pt pt-gold">
+          🥇 1位 <strong>10pt</strong>
+        </span>
+        <span className="rankpt-pt pt-silver">
+          🥈 2位 <strong>7pt</strong>
+        </span>
+        <span className="rankpt-pt pt-bronze">
+          🥉 3位 <strong>5pt</strong>
+        </span>
+        <span className="rankpt-pt">
+          4位 <strong>3pt</strong>
+        </span>
+        <span className="rankpt-pt">
+          5位 <strong>2pt</strong>
+        </span>
+        <span className="rankpt-pt">
+          6〜10位 <strong>1pt</strong>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** ランキングPTの上位 (押すと内訳) */
+export function PtList({ list, n }: { list: PtEntry[]; n: number }) {
+  return (
+    <>
+      {list.slice(0, n).map((e, i) => (
+        <Expander
+          key={e.name}
+          title={`${MEDAL[i + 1] ?? i + 1}　${displayName(e.name)}　—　${e.total}pt`}
+        >
+          <PtBreakdown e={e} />
+        </Expander>
+      ))}
+    </>
+  );
+}
+
 function PtTab({ v, minGames }: { v: ViewData; minGames: number }) {
   const all = memo(v, "rankStats:all", () =>
     allPlayerStats(recordsByName(recordsOf(v))),
   );
   const pt = memo(v, `rankPt:${minGames}`, () => rankingPoints(all, minGames));
-  const items = [
-    "📊 打数",
-    "🥇 平均着順",
-    "👑 トップ率",
-    "🛡 ラス回避率",
-    "🔥 最長連勝",
-    "🛡️ 最長連続ラス回避",
-    "⭐ 5連勝以上回数",
-    "🌟 ベスト100半荘",
-  ];
   return (
     <>
-      <div className="rankpt-info-panel">
-        <div className="rankpt-section-title">📋 集計対象の8項目</div>
-        <div className="rankpt-items">
-          {items.map((x) => (
-            <span key={x} className="rankpt-item">
-              {x}
-            </span>
-          ))}
-        </div>
-        <div className="rankpt-divider" />
-        <div className="rankpt-section-title">💎 順位別ポイント</div>
-        <div className="pts">
-          <span className="rankpt-pt pt-gold">
-            🥇 1位 <strong>10pt</strong>
-          </span>
-          <span className="rankpt-pt pt-silver">
-            🥈 2位 <strong>7pt</strong>
-          </span>
-          <span className="rankpt-pt pt-bronze">
-            🥉 3位 <strong>5pt</strong>
-          </span>
-          <span className="rankpt-pt">
-            4位 <strong>3pt</strong>
-          </span>
-          <span className="rankpt-pt">
-            5位 <strong>2pt</strong>
-          </span>
-          <span className="rankpt-pt">
-            6〜10位 <strong>1pt</strong>
-          </span>
-        </div>
-      </div>
+      <PtInfo title="📋 集計対象の8項目" />
       <p className="caption">
         上の8項目それぞれで順位を判定し、獲得ポイントを合計します。お客さん/スタッフは別々に集計。
       </p>
@@ -393,14 +423,7 @@ function PtTab({ v, minGames }: { v: ViewData; minGames: number }) {
           !list.length ? (
             <Alert>データなし</Alert>
           ) : (
-            list.slice(0, 20).map((e, i) => (
-              <Expander
-                key={e.name}
-                title={`${MEDAL[i + 1] ?? i + 1}　${displayName(e.name)}　—　${e.total}pt`}
-              >
-                <PtBreakdown e={e} />
-              </Expander>
-            ))
+            <PtList list={list} n={20} />
           )
         }
       />
@@ -572,7 +595,7 @@ function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
       {caption}
       {controls}
       {sort === "1半荘あたり" && (
-        <ParamNumber
+        <ParamSlider
           label="規定打数 (この打数未満は非表示)"
           name="pmin"
           value={minG}

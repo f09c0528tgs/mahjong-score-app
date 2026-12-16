@@ -265,3 +265,9 @@
 @media (max-width: 640px) {
   .va .split2 { grid-template-columns: 1fr; }
 }
+
+/* ===== つまみ (st.slider) ===== */
+.va .slider { display: block; }
+.va .slider-val { font-size: 0.9rem; font-weight: 800; color: var(--accent); margin-bottom: 0.1rem; }
+.va .slider input[type="range"] { width: 100%; min-height: 32px; accent-color: #1f4d3a; }
+.va .slider-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); }
