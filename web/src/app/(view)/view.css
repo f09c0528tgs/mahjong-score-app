@@ -1,0 +1,201 @@
+/* 閲覧アプリ (Streamlit 版 main.py と同じ見た目)。すべて .va の中だけに効く */
+.va {
+  --bg-base: #eceee9;
+  --bg-card: #f4f5f1;
+  --bg-card2: #fbfbf7;
+  --accent: #1f4d3a;
+  --accent-bright: #2f6b52;
+  --accent2: #8f4718;
+  --accent-soft: rgba(31, 77, 58, 0.12);
+  --green: #24633f;
+  --red: #9a2f2f;
+  --blue: #274f85;
+  --purple: #653d80;
+  --text-primary: #1d2320;
+  --text-muted: #56605a;
+  --border: rgba(20, 40, 30, 0.13);
+  --border-strong: rgba(20, 40, 30, 0.22);
+  --shadow: 0 4px 24px rgba(20, 40, 30, 0.14);
+  --radius: 12px;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: "Zen Kaku Gothic New", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+.va * { box-sizing: border-box; }
+.va-main { max-width: 1100px; margin: 0 auto; padding: 1.2rem 1.5rem 4rem; display: flex; flex-direction: column; gap: 1rem; }
+.va-main > * { margin-top: 0; margin-bottom: 0; }
+.va h1 { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.02em; margin: 0.3rem 0 0; line-height: 1.3; }
+.va h2 { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.va h3 { font-size: 1.05rem; font-weight: 700; margin: 0; }
+.va .caption { font-size: 0.875rem; color: var(--text-muted); margin: 0; }
+.va .caption b, .va .caption strong { color: var(--text-primary); }
+.va hr.divider { border: none; border-top: 1px solid var(--border); margin: 0.5rem 0; width: 100%; }
+.va a { color: var(--accent); }
+
+/* お知らせ (st.info / st.warning) */
+.va .alert { padding: 0.8rem 1rem; border-radius: 10px; font-size: 0.95rem; }
+.va .alert.info { background: #e3ebf3; color: #1e3d63; }
+.va .alert.warning { background: #f6ecd6; color: #6b4a07; }
+.va .alert.error { background: #f5e0de; color: #7d2323; }
+.va .alert.success { background: #dfeee4; color: #1b4d2f; }
+
+/* ===== ホーム: 卓の緑の帯 + 用途ごとのグループ ===== */
+.va .home-band { display: flex; align-items: center; gap: 14px; background: #1f4d3a; color: #fff; border-radius: 14px; padding: 16px 18px; }
+.va .home-band img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #fff; border: 2px solid #fff; flex: none; }
+.va .home-band b { display: block; font-size: 1.35rem; font-weight: 900; line-height: 1.25; }
+.va .home-band small { display: block; font-size: 0.8rem; color: #d3e3da; margin-top: 2px; }
+.va .home-group { font-size: 0.86rem; font-weight: 700; color: var(--text-muted); margin: 0.8rem 0 -0.5rem; line-height: 1.4; }
+.va .hm-main {
+  display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 0.7rem 1rem 0.7rem 14px; margin-bottom: 5px;
+  background: #fbfbf7; border: 1px solid #c3cbc4; border-radius: 12px; box-shadow: 0 5px 0 #2f6b52; color: var(--text-primary);
+  text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.va .hm-main:active { box-shadow: 0 1px 0 #2f6b52; transform: translateY(4px); }
+.va .hm-main svg { width: 78px; height: 40px; flex: none; }
+.va .hm-main b { display: block; font-size: 1.1rem; font-weight: 900; }
+.va .hm-main small { display: block; font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+.va .hm-list { background: #fbfbf7; border: 1px solid #cfd5cf; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.va .hm-list a {
+  min-height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 0 1rem; border-bottom: 1px solid #dde2dd;
+  color: var(--text-primary); font-size: 0.98rem; font-weight: 700; text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.va .hm-list a:last-child { border-bottom: none; }
+.va .hm-list a:active, .va .hm-list a:hover { background: #eef1ec; }
+.va .hm-list a::after { content: "›"; color: #7d8780; font-size: 1.2rem; line-height: 1; }
+
+/* ===== 上部ナビ (ホーム以外) ===== */
+.va .topnav { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-bottom: -0.6rem; }
+.va .topnav::-webkit-scrollbar { display: none; }
+.va .topnav a, .va .topnav span {
+  flex: 1 0 auto; min-height: 40px; padding: 0.35rem 0.5rem; display: flex; align-items: center; justify-content: center;
+  white-space: nowrap; font-size: 0.82rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--bg-card2);
+  color: var(--text-primary); font-weight: 700; text-decoration: none;
+}
+.va .topnav span.cur { background: #1f4d3a; border-color: #1f4d3a; color: #fff; font-weight: 800; }
+
+/* ===== セクションタイトル ===== */
+.va .section-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1.05rem; font-weight: 700; margin-top: 0.5rem; }
+.va .section-title .section-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: var(--accent-soft);
+  border-radius: 8px; color: var(--accent); font-size: 1rem; flex: none;
+}
+
+/* ===== 折りたたみ (st.expander) ===== */
+.va details.exp {
+  background: linear-gradient(135deg, rgba(251, 251, 247, 0.95) 0%, rgba(244, 245, 241, 0.8) 100%);
+  border: 1px solid rgba(20, 40, 30, 0.09); border-radius: 12px; overflow: hidden;
+}
+.va details.exp[open] { border-color: rgba(31, 77, 58, 0.3); box-shadow: 0 6px 24px rgba(20, 40, 30, 0.122); }
+.va details.exp > summary {
+  padding: 0.75rem 1rem; font-weight: 800; font-size: 1rem; cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem;
+}
+.va details.exp > summary::-webkit-details-marker { display: none; }
+.va details.exp > summary::after { content: "⌄"; margin-left: auto; color: var(--text-muted); transition: transform 0.15s; line-height: 1; }
+.va details.exp[open] > summary::after { transform: rotate(180deg); }
+.va details.exp[open] > summary { border-bottom: 1px solid rgba(20, 40, 30, 0.08); background: rgba(31, 77, 58, 0.04); }
+.va details.exp > .exp-body { padding: 0.9rem 1rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.va details.exp > .exp-body > * { margin: 0; }
+
+/* ===== タブ (st.tabs) ===== */
+.va .tabs-list {
+  display: flex; gap: 0.2rem; overflow-x: auto; background: var(--bg-card); border: 1px solid var(--border); border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0; padding: 0.3rem 0.5rem;
+}
+.va .tabs-list button {
+  flex-shrink: 0; min-height: 42px; padding: 0.55rem 1.1rem; background: #fbfbf7; border: 1.5px solid rgba(20, 40, 30, 0.25);
+  border-radius: 8px; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--text-primary); white-space: nowrap; cursor: pointer;
+}
+.va .tabs-list button[aria-selected="true"] { background: #1f4d3a; border-color: #1f4d3a; color: #fff; }
+.va .tabs-panel { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.75rem; }
+
+/* ===== 入力 (st.selectbox など) ===== */
+.va .field-row { display: grid; grid-template-columns: 1fr 2fr; gap: 0.75rem; }
+.va .wlabel { font-size: 14px; margin-bottom: 4px; }
+.va select, .va input[type="text"], .va input[type="number"] {
+  width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #cfd5cf; background: #fbfbf7;
+  color: var(--text-primary); font: inherit; font-size: 16px;
+}
+.va .btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--bg-card2); color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer;
+}
+.va .btn.primary { background: #1f4d3a; border-color: #1f4d3a; color: #fff; }
+.va .btn:disabled { opacity: 0.6; cursor: default; }
+
+/* ===== はみ出さない表 (show_table) ===== */
+.va .fit-wrap { width: 100%; border: 1px solid var(--border); border-radius: 10px; overflow-x: hidden; background: var(--bg-card); }
+.va .fit-wrap + .fit-wrap { margin-top: -0.4rem; }
+.va .fit-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin: 0; }
+.va .fit-table th {
+  background: var(--bg-card2); color: var(--text-muted); font-weight: 600; font-size: 0.74rem; padding: 6px; text-align: center;
+  border-bottom: 1px solid var(--border); line-height: 1.25; position: sticky; top: 0; z-index: 1;
+}
+.va .fit-table td { padding: 6px; border-bottom: 1px solid var(--border); line-height: 1.3; }
+.va .fit-table tr:last-child td { border-bottom: none; }
+.va .fit-table td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.va .fit-table td.txt { text-align: left; overflow-wrap: anywhere; min-width: 4.5em; }
+.va .fit-table .fit-sub { display: block; font-size: 0.72rem; color: var(--text-muted); }
+
+/* ===== 数字の表 (stats-table) ===== */
+.va .stats-table { border-collapse: collapse; width: 100%; border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.va .stats-table th {
+  background: var(--bg-card2); color: var(--text-muted); padding: 10px; border: 1px solid var(--border); text-align: center;
+  font-weight: 600; font-size: 11px; letter-spacing: 0.05em;
+}
+.va .stats-table td {
+  background: var(--bg-card); padding: 14px; border: 1px solid var(--border); text-align: center; font-weight: 700; font-size: 17px;
+}
+.va .stats-sub { font-size: 11px; color: var(--text-muted); display: block; margin-top: 3px; }
+.va .stats-stack { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* ===== 丸いラベル (rankpt-pt) ===== */
+.va .pts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.va .rankpt-pt {
+  display: inline-flex; align-items: center; gap: 0.3rem; background: rgba(20, 40, 30, 0.087); border: 1px solid rgba(20, 40, 30, 0.08);
+  border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.75rem; color: var(--text-muted); white-space: nowrap;
+}
+.va .rankpt-pt strong { color: var(--text-primary); font-weight: 900; }
+.va .rankpt-pt.pt-gold { border-color: rgba(31, 77, 58, 0.4); background: rgba(31, 77, 58, 0.08); }
+.va .rankpt-pt.pt-gold strong { color: var(--accent); }
+.va .rankpt-pt.pt-silver { border-color: rgba(110, 110, 120, 0.3); background: rgba(110, 110, 120, 0.06); }
+.va .rankpt-pt.pt-silver strong { color: #525c56; }
+.va .rankpt-pt.pt-bronze { border-color: rgba(168, 86, 31, 0.3); background: rgba(168, 86, 31, 0.06); }
+.va .rankpt-pt.pt-bronze strong { color: #8f4718; }
+
+/* ===== 着順の牌の列 ===== */
+.va .rk-caption { font-size: 0.8rem; color: var(--text-muted); margin-bottom: -0.5rem; }
+.va .rk-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 1rem; }
+
+/* ===== 横に並べるカード ===== */
+.va .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.va .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.va .cols3 > div > b { display: block; margin-bottom: 0.4rem; }
+.va .metric-label { font-size: 0.85rem; color: var(--text-muted); }
+.va .metric-value { font-size: 1.8rem; font-weight: 700; line-height: 1.2; }
+.va .metric-delta { font-size: 0.85rem; color: #1b5e33; }
+
+/* ===== グラフ ===== */
+.va .chart { width: 100%; height: auto; display: block; background: #f4f5f1; border-radius: 8px; }
+.va .chart text { font-family: inherit; fill: #525c56; font-size: 11px; }
+.va .chart text.ax { font-size: 10px; }
+
+/* 読み込み中 */
+.va .skel { height: 120px; border-radius: 12px; background: linear-gradient(90deg, #e3e7e2, #f1f3ef, #e3e7e2); background-size: 200% 100%; animation: va-skel 1.2s infinite; }
+@keyframes va-skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .va .skel { animation: none; } }
+
+@media (max-width: 640px) {
+  .va-main { padding: 0.8rem 0.85rem 4rem; gap: 0.65rem; }
+  .va .stats-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .va .stats-table th, .va .stats-table td { word-break: keep-all; overflow-wrap: normal; }
+  .va .stats-table th { padding: 6px 8px; }
+  .va .stats-table td { padding: 8px; font-size: 14px; }
+  .va .fit-table { font-size: 0.76rem; }
+  .va .fit-table th { font-size: 0.66rem; padding: 5px 3px; }
+  .va .fit-table td { padding: 5px 4px; }
+  .va .fit-table .fit-sub { font-size: 0.64rem; }
+  .va details.exp > summary { padding: 0.6rem 0.85rem; }
+  .va .field-row, .va .cols2, .va .cols3 { grid-template-columns: 1fr; }
+}

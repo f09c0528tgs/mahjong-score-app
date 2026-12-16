@@ -5,6 +5,7 @@
 // タイプのバーを押す・なぞる、または一覧を左右にスライドするとタイプで絞り込める。上の部分を下に引っぱると閉じる。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { displayNames, TYPE_BUTTON_ORDER, TYPE_LABELS } from "@/lib/pine/logic";
+import "./name-sheet.css";
 
 // 全角/半角・大文字/小文字・ひらがな/カタカナ・空白の違いを無視して比べる
 const norm = (t: string) =>
@@ -21,9 +22,11 @@ export function NameSheet(props: {
   month: string[];
   taken: Record<string, string>;
   canClear?: boolean;
+  title?: string; // シートの見出し (無ければ「〇〇の名前」)
   onPick: (name: string | null) => void;
 }) {
   const { label, value, names, types, taken, canClear = true, onPick } = props;
+  const title = props.title ?? `${label}の名前`;
   const sheet = useRef<HTMLDialogElement>(null);
   const pages = useRef<HTMLDivElement>(null);
   const tabs = useRef<HTMLDivElement>(null);
@@ -152,7 +155,7 @@ export function NameSheet(props: {
       <dialog
         className="sheet"
         ref={sheet}
-        aria-label={`${label}の名前`}
+        aria-label={title}
         onClick={(e) => {
           if (e.target === sheet.current) close(); // 外側 (暗いところ) をタップ
         }}
@@ -184,7 +187,7 @@ export function NameSheet(props: {
             <div className="grip" aria-hidden="true" />
             <div className="head-row">
               <div className="title" tabIndex={-1} autoFocus>
-                {label}の名前
+                {title}
               </div>
               {canClear && value && (
                 <button type="button" className="text-btn" onClick={() => pick("")}>
