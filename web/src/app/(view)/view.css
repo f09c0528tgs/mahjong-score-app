@@ -271,3 +271,117 @@
 .va .slider-val { font-size: 0.9rem; font-weight: 800; color: var(--accent); margin-bottom: 0.1rem; }
 .va .slider input[type="range"] { width: 100%; min-height: 32px; accent-color: #1f4d3a; }
 .va .slider-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); }
+
+
+/* ===== 着順表 (Streamlit 版 main.py の .paper-* / DAY_PLAYERS_CSS と同じ) ===== */
+    .va .paper-wrap {
+        background: #f8f6f0;
+        border-radius: 8px;
+        padding: 0.3rem;
+        overflow-x: auto;
+        margin: 0 0 0.9rem;
+        box-shadow: 0 3px 12px rgba(20,40,30,0.105);
+    }
+    .va .paper-table {
+        border-collapse: collapse;
+        width: 100%;
+        table-layout: fixed;   /* 列の幅を名前の長さに左右されずにそろえる (入力アプリと同じ) */
+        max-width: 460px;
+        
+        background: #fffdf7;
+    }
+    .va .paper-table th, .va .paper-table td {
+        border: 1px solid #c2bba5;
+        text-align: center;
+        color: #1a1a1a ;
+        padding: 1px 4px;
+        font-size: 0.85rem;
+        line-height: 1.5;
+    }
+    .va .paper-table thead th {
+        background: #e8e2d0;
+        font-weight: 800;
+        font-size: 0.74rem;
+        color: #333 ;
+        padding: 2px 4px;
+    }
+    .va .paper-table .col-no {
+        background: #ede8da; font-weight: 700; width: 40px;
+        color: #4a4a4a ; font-size: 0.7rem; line-height: 1.2; padding: 1px 2px;
+    }
+    /* 回の番号の下の時刻 (記録した時刻。入力アプリと同じ) */
+    .va .paper-table .no-time {
+        display: block; font-family: "SF Mono", "Menlo", "Roboto Mono", "Consolas", monospace;
+        font-size: 0.6rem; font-weight: 500; color: #56605a ; letter-spacing: -0.02em;
+    }
+    .va .paper-table .seat-head-A { background: #d4e4f7; width: auto; }
+    .va .paper-table .seat-head-B { background: #f7e0cc; width: auto; }
+    .va .paper-table .seat-head-C { background: #d4f0e0; width: auto; }
+    .va .paper-table .name-row td {
+        font-weight: 800; font-size: 0.82rem; background: #fbf8ee;
+        border-top: 2px solid #8a8268; padding: 3px 4px; line-height: 1.2;
+    }
+    .va .paper-table .name-type {
+        font-size: 0.62rem; color: #4f3f14 ; margin-left: 3px; white-space: nowrap;
+        background: #efe8d2; padding: 0 3px; border-radius: 3px;
+    }
+    .va .paper-table .rank1 { color: #c0392b ; font-weight: 900; }
+    .va .paper-table .rank-cell { font-weight: 700; font-size: 0.92rem; }
+    .va .paper-table .gamecount-row td {
+        background: #f0ebd8; font-weight: 700; font-size: 0.74rem;
+        color: #555 ; padding: 3px 4px;
+    }
+    .va .paper-table .empty-cell { color: #ccc ; }
+    /* 着順表の段組み: 20回ずつの列を、スマホでは縦1本 (2つ目からの見出しは隠す)、幅のある画面では横に並べる */
+        @media (max-width: 699px) {
+        .va .paper-block + .paper-block thead { display: none; }
+    }
+    .va .paper-wrap .paper-table { margin: 0 ; }
+    /* 名前は途中で折り返さない (「（」の前だけ折り返せる。入力アプリと同じ) */
+    .va .paper-table .name-row td, .va .paper-table .name-txt { word-break: keep-all; overflow-wrap: anywhere; }
+    @media (min-width: 700px) {
+        /* 列の下をそろえる: 同じ段の列は同じ高さにし、短い列の下は紙の色で埋める (入力アプリと同じ) */
+        .va .paper-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: stretch; gap: 12px; margin-bottom: 10px; max-width: 1200px; }
+        .va .paper-block { background: #fffdf7; border: 1px solid #c2bba5; }
+        .va .paper-block > .paper-table { border-style: hidden; }
+        .va .paper-cols .paper-table { max-width: none; }
+        .va .paper-wrap .paper-foot { max-width: 560px; }
+    }
+    .va .paper-title {
+        font-weight: 900; font-size: 0.92rem; color: #2a2a2a ;
+        padding: 0.25rem 0.6rem; background: #e8e2d0;
+        border-radius: 6px 6px 0 0; border: 1px solid #c2bba5;
+        border-bottom: none; display: inline-block; margin-top: 0.6rem;
+    }
+
+    /* 備考による値引きの印 (着順表のトップのマス) */
+    .va .paper-table .memo-tag {
+        display: block; font-size: 0.55rem; font-weight: 800; line-height: 1.2; color: #ffffff ;
+        background: #9a2f2f; border-radius: 3px; padding: 0 2px; margin: 1px auto 0; width: fit-content;
+    }
+.va .dp-fold { background: #fbfbf7; border: 1px solid #c3cbc4; border-radius: 10px; margin: 0.3rem 0 0.8rem; max-width: 560px; }
+.va .dp-fold > summary { list-style: none; cursor: pointer; padding: 0.55rem 0.8rem; font-weight: 800; font-size: 0.9rem;
+    color: #1d2320; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.va .dp-fold > summary::-webkit-details-marker { display: none; }
+.va .dp-fold > summary .dp-more { font-size: 0.74rem; font-weight: 700; color: #1f4d3a; white-space: nowrap; }
+.va .dp-fold > summary .dp-more::after { content: " ▸"; }
+.va .dp-fold[open] > summary .dp-more::after { content: " ▾"; }
+.va .dp-wrap { padding: 0 0.6rem 0.6rem; overflow-x: auto; }
+.va .dp-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; color: #1d2320; }
+.va .dp-table th { font-size: 0.72rem; font-weight: 800; color: #3f4a43; padding: 4px 6px; border-bottom: 2px solid #1f4d3a;
+    text-align: center; white-space: nowrap; }
+.va .dp-table th.dp-name, .va .dp-table td.dp-name { text-align: left; }
+.va .dp-table td { padding: 5px 6px; border-bottom: 1px solid #dde2dc; text-align: center;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+.va .dp-table td.dp-name { font-weight: 700; white-space: normal; word-break: break-all; }
+.va .dp-table .dp-type { font-size: 0.64rem; font-weight: 700; color: #4d5a52; margin-left: 4px; white-space: nowrap; }
+.va .dp-table td.dp-games { font-weight: 900; }
+.va .dp-table .dp-r1 { color: #b3261e; }
+.va .dp-table .dp-r2 { color: #23507a; }
+.va .dp-table .dp-r3 { color: #1d2320; }
+.va .dp-table td.dp-zero { color: #9aa39c; }
+.va .dp-table td.dp-avg { color: #3f4a43; font-size: 0.8rem; }
+.va .edit-pick { display: grid; grid-template-columns: 3fr 1.3fr; gap: 0.6rem; align-items: end; margin: 0 0 0.6rem; }
+.va .edit-pick .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 640px) { .va .edit-pick { grid-template-columns: 1fr; } }
+.va .paper-title { align-self: flex-start; }

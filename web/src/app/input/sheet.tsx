@@ -1,5 +1,6 @@
 // 紙の着順表と、締め・集金の A・B の表 (Streamlit 版の _render_table / _ab_table_html と同じ形)
 import { Fragment, type ReactNode } from "react";
+import { fx } from "@/lib/pine/format";
 import {
   abStats,
   asBack,
@@ -30,7 +31,13 @@ export function TableTag({ t, extra = "" }: { t: number; extra?: string }) {
   );
 }
 
-export function StepLabel({ left, right = "" }: { left: ReactNode; right?: ReactNode }) {
+export function StepLabel({
+  left,
+  right = "",
+}: {
+  left: ReactNode;
+  right?: ReactNode;
+}) {
   return (
     <div className="step-label">
       <b>{left}</b>
@@ -40,10 +47,23 @@ export function StepLabel({ left, right = "" }: { left: ReactNode; right?: React
 }
 
 /** A を上の段、B を下の段にした表 (客トップ・Sトップ・ゲーム代・ゲーム代バック・Aスタッフゲームバック) */
-export function AbTable({ games, before, showAs = true, compact = false }: { games: Game[]; before?: Game[]; showAs?: boolean; compact?: boolean }) {
+export function AbTable({
+  games,
+  before,
+  showAs = true,
+  compact = false,
+}: {
+  games: Game[];
+  before?: Game[];
+  showAs?: boolean;
+  compact?: boolean;
+}) {
   const ab = abStats(games);
   const as = showAs ? asBack(games, before) : { total: 0, people: [] };
-  const rows: [string, string, (typeof ab)["A"]][] = [["A", "A", ab.A], ["B", "B", ab.B]];
+  const rows: [string, string, (typeof ab)["A"]][] = [
+    ["A", "A", ab.A],
+    ["B", "B", ab.B],
+  ];
   if (ab["?"].tops) rows.push(["?", "不明", ab["?"]]);
   const n = (v: number, unit: string, tag: string) => (
     <>
@@ -58,11 +78,16 @@ export function AbTable({ games, before, showAs = true, compact = false }: { gam
       )}
     </>
   );
-  const tags = (k: string) => (k === "?" ? ["不明", "不明", "不明", "不明"] : [`${k}客`, `${k}S`, `${k}代`, `${k}バック`]);
+  const tags = (k: string) =>
+    k === "?"
+      ? ["不明", "不明", "不明", "不明"]
+      : [`${k}客`, `${k}S`, `${k}代`, `${k}バック`];
   const tops = rows.reduce((a, r) => a + r[2].tops, 0);
   const disc = rows.reduce((a, r) => a + r[2].disc, 0);
   const tagCount: Record<string, number> = {};
-  if (disc) for (const g of games) for (const t of noteTags(g.note)) tagCount[t] = (tagCount[t] ?? 0) + 1;
+  if (disc)
+    for (const g of games)
+      for (const t of noteTags(g.note)) tagCount[t] = (tagCount[t] ?? 0) + 1;
   return (
     <>
       <table className="ab-table">
@@ -106,7 +131,12 @@ export function AbTable({ games, before, showAs = true, compact = false }: { gam
                 <td>{n(g.staff, "回", tg[1])}</td>
                 <td className="ab-fee">{n(g.fee, "枚", tg[2])}</td>
                 <td className="ab-back">{n(g.disc, "枚", tg[3])}</td>
-                {showAs && (k === "A" ? <td className="ab-back">{n(as.total, "枚", "AS代")}</td> : <td className="ab-na" />)}
+                {showAs &&
+                  (k === "A" ? (
+                    <td className="ab-back">{n(as.total, "枚", "AS代")}</td>
+                  ) : (
+                    <td className="ab-na" />
+                  ))}
               </tr>
             );
           })}
@@ -124,7 +154,12 @@ export function AbTable({ games, before, showAs = true, compact = false }: { gam
       {as.people.length > 0 && (
         <div className="ab-note ab-note-as">
           Aスタッフゲームバック（6回ごとに1枚）：
-          {as.people.map((p) => `${displayName(p.name)} ${p.before ? `${p.before}+${p.count}=${p.before + p.count}` : p.count}回→${p.chips}枚`).join("・")}
+          {as.people
+            .map(
+              (p) =>
+                `${displayName(p.name)} ${p.before ? `${p.before}+${p.count}=${p.before + p.count}` : p.count}回→${p.chips}枚`,
+            )
+            .join("・")}
         </div>
       )}
     </>
@@ -152,7 +187,15 @@ const THEAD = (
 );
 
 /** 1卓分の着順表。メンバー (名前かタイプ) が変わったら名前行を入れる。集金の区切りごとにゲーム代の行 */
-export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; mid?: Closing | null }) {
+export function PaperTable({
+  games,
+  cuts,
+  mid,
+}: {
+  games: Game[];
+  cuts: Fee[];
+  mid?: Closing | null;
+}) {
   const ordered = sheetOrder(games, cuts);
   let midAfter: number | null = null;
   if (mid) {
@@ -160,19 +203,32 @@ export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; m
     if (inside.length) midAfter = inside[inside.length - 1].id;
   }
   const totals = { done: 0, open: 0 };
-  type Entry = { sec: number; members: string; name: ReactNode; row: ReactNode; fee: ReactNode };
+  type Entry = {
+    sec: number;
+    members: string;
+    name: ReactNode;
+    row: ReactNode;
+    fee: ReactNode;
+  };
   const entries: Entry[] = [];
   const secs = [...new Set(ordered.map((g) => g.sec))];
   for (const sec of secs) {
     const inSec = ordered.filter((g) => g.sec === sec);
     const paid = sec < cuts.length;
     inSec.forEach((g, i) => {
-      const members = SEATS.map((s) => g.seats[s].name).join("|") + "|" + SEATS.map((s) => g.seats[s].type.trim()).join("|");
+      const members =
+        SEATS.map((s) => g.seats[s].name).join("|") +
+        "|" +
+        SEATS.map((s) => g.seats[s].type.trim()).join("|");
       const name = (
         <tr className={"name-row" + (paid ? " paid" : "")}>
           <td className="col-no" />
           {SEATS.map((s) => (
-            <NameCell key={s} nm={g.seats[s].name || "-"} tp={g.seats[s].type.trim()} />
+            <NameCell
+              key={s}
+              nm={g.seats[s].name || "-"}
+              tp={g.seats[s].type.trim()}
+            />
           ))}
         </tr>
       );
@@ -181,7 +237,9 @@ export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; m
         <tr className={paid ? "paid" : undefined}>
           <td className="col-no">
             {g.no}
-            {t && !g.at.startsWith("1900") && <span className="no-time">{t}</span>}
+            {t && !g.at.startsWith("1900") && (
+              <span className="no-time">{t}</span>
+            )}
           </td>
           {SEATS.map((s) => {
             const rk = g.seats[s].rank;
@@ -227,7 +285,13 @@ export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; m
                     </span>
                   </span>
                   <span className="fee-right">
-                    {cut ? <span className="fee-status done">集金済 {hhmm(cut.at)}</span> : <span className="fee-status open">未集金</span>}
+                    {cut ? (
+                      <span className="fee-status done">
+                        集金済 {hhmm(cut.at)}
+                      </span>
+                    ) : (
+                      <span className="fee-status open">未集金</span>
+                    )}
                     <span className="fee-more">内訳</span>
                   </span>
                 </summary>
@@ -255,7 +319,8 @@ export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; m
     });
   }
   const cols: Entry[][] = [];
-  for (let i = 0; i < entries.length; i += PAPER_CHUNK) cols.push(entries.slice(i, i + PAPER_CHUNK));
+  for (let i = 0; i < entries.length; i += PAPER_CHUNK)
+    cols.push(entries.slice(i, i + PAPER_CHUNK));
   const total = totals.done + totals.open;
   return (
     <div className="paper-wrap">
@@ -295,7 +360,8 @@ export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; m
             <td className="col-no">計</td>
             <td colSpan={3} style={{ textAlign: "left", paddingLeft: 8 }}>
               この卓のゲーム代 合計 <strong>{total}枚</strong>
-              {totals.open > 0 && `（集金済 ${totals.done}枚・未集金 ${totals.open}枚）`}
+              {totals.open > 0 &&
+                `（集金済 ${totals.done}枚・未集金 ${totals.open}枚）`}
             </td>
           </tr>
         </tbody>
@@ -305,21 +371,42 @@ export function PaperTable({ games, cuts, mid }: { games: Game[]; cuts: Fee[]; m
 }
 
 /** その日の全卓の着順表 (卓ごとに見出し + 表)。sideBySide なら幅のある画面で卓を横に並べる */
-export function PaperSheet({ games, fees, closings, sideBySide = false }: { games: Game[]; fees: Fee[]; closings: Closing[]; sideBySide?: boolean }) {
-  if (!games.length) return <div className="alert info">この日の対局データはありません。</div>;
+export function PaperSheet({
+  games,
+  fees,
+  closings,
+  sideBySide = false,
+}: {
+  games: Game[];
+  fees: Fee[];
+  closings: Closing[];
+  sideBySide?: boolean;
+}) {
+  if (!games.length)
+    return <div className="alert info">この日の対局データはありません。</div>;
   const tables = [...new Set(games.map((g) => g.table))].sort((a, b) => a - b);
   const mid = closings.find((c) => c.kind === CLOSE_MID) ?? null;
   const one = (t: number) => (
     <div className="sheet-one" key={t}>
-      <div className="paper-title" style={{ borderTop: `4px solid ${tableColor(t)}` }}>
+      <div
+        className="paper-title"
+        style={{ borderTop: `4px solid ${tableColor(t)}` }}
+      >
         {tableMark(t)} {t}卓
       </div>
-      <PaperTable games={games.filter((g) => g.table === t)} cuts={feeCuts(fees, t)} mid={mid} />
+      <PaperTable
+        games={games.filter((g) => g.table === t)}
+        cuts={feeCuts(fees, t)}
+        mid={mid}
+      />
     </div>
   );
   if (!sideBySide || tables.length === 1) return <>{tables.map(one)}</>;
   return (
-    <div className="sheets-side" style={{ ["--per" as string]: Math.min(tables.length, 3) }}>
+    <div
+      className="sheets-side"
+      style={{ ["--per" as string]: Math.min(tables.length, 3) }}
+    >
       {tables.map(one)}
     </div>
   );
@@ -328,8 +415,8 @@ export function PaperSheet({ games, fees, closings, sideBySide = false }: { game
 /** その日のサマリバッジと、だれが何回打ったか */
 export function DaySummary({ games }: { games: Game[] }) {
   const players = new Set<string>();
-  for (const g of games) for (const s of SEATS) if (g.seats[s].name) players.add(g.seats[s].name);
-  const rows = dayPlayerStats(games);
+  for (const g of games)
+    for (const s of SEATS) if (g.seats[s].name) players.add(g.seats[s].name);
   return (
     <>
       <div>
@@ -343,48 +430,62 @@ export function DaySummary({ games }: { games: Game[] }) {
           参加 <strong>{players.size}</strong>人
         </span>
       </div>
-      {rows.length > 0 && (
-        <details className="dp-fold">
-          <summary>
-            <span>だれが何回打ったか（{rows.length}人）</span>
-            <span className="dp-more">着順の内訳</span>
-          </summary>
-          <div className="dp-wrap">
-            <table className="dp-table">
-              <thead>
-                <tr>
-                  <th className="dp-name">名前</th>
-                  <th>打数</th>
-                  <th className="dp-r1">1着</th>
-                  <th className="dp-r2">2着</th>
-                  <th className="dp-r3">3着</th>
-                  <th>平均着順</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const ranked = r.r1 + r.r2 + r.r3;
-                  return (
-                    <tr key={r.name}>
-                      <td className="dp-name">
-                        {displayName(r.name)}
-                        {r.type && <span className="dp-type">{r.type}</span>}
-                      </td>
-                      <td className="dp-games">{r.games}</td>
-                      {[r.r1, r.r2, r.r3].map((v, i) => (
-                        <td key={i} className={`dp-r${i + 1}${v === 0 ? " dp-zero" : ""}`}>
-                          {v}
-                        </td>
-                      ))}
-                      <td className="dp-avg">{ranked ? ((r.r1 + 2 * r.r2 + 3 * r.r3) / ranked).toFixed(2) : "-"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
+      <DayPlayers games={games} />
     </>
+  );
+}
+
+/** その日だれが何回打ったか (着順の内訳つき。両アプリ共通の day_players_html と同じ) */
+export function DayPlayers({ games }: { games: Game[] }) {
+  const rows = dayPlayerStats(games);
+  if (!rows.length) return null;
+  return (
+    <details className="dp-fold">
+      <summary>
+        <span>だれが何回打ったか（{rows.length}人）</span>
+        <span className="dp-more">着順の内訳</span>
+      </summary>
+      <div className="dp-wrap">
+        <table className="dp-table">
+          <thead>
+            <tr>
+              <th className="dp-name">名前</th>
+              <th>打数</th>
+              <th className="dp-r1">1着</th>
+              <th className="dp-r2">2着</th>
+              <th className="dp-r3">3着</th>
+              <th>平均着順</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const ranked = r.r1 + r.r2 + r.r3;
+              return (
+                <tr key={r.name}>
+                  <td className="dp-name">
+                    {displayName(r.name)}
+                    {r.type && <span className="dp-type">{r.type}</span>}
+                  </td>
+                  <td className="dp-games">{r.games}</td>
+                  {[r.r1, r.r2, r.r3].map((v, i) => (
+                    <td
+                      key={i}
+                      className={`dp-r${i + 1}${v === 0 ? " dp-zero" : ""}`}
+                    >
+                      {v}
+                    </td>
+                  ))}
+                  <td className="dp-avg">
+                    {ranked
+                      ? fx((r.r1 + 2 * r.r2 + 3 * r.r3) / ranked, 2)
+                      : "-"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
