@@ -21,8 +21,8 @@ tools/            スプレッドシートから MySQL へデータを移すス�
 | `games` + `game_seats` | `score` | 1回を `games`、3つの席を `game_seats` に分ける。**GameNo が重なっている行がある**（12行）ので新しい番号 `id` を振り、元の番号は `legacy_game_no` に残す |
 | `members` | `members` | 列名を英語にするだけ |
 | `deleted_games` | `deleted_scores` | 消した回の内容を JSON で丸ごと残す |
-| `logs` | `logs` | 同じ |
-| `fee_collections` | `fee_collections` | `LastGameNo` は新しい番号 `last_game_id` に置き換える |
+| `logs` | `logs` | 元の GameNo は `legacy_game_no` に残し、今ある回なら `game_id` にも新しい番号を入れる |
+| `fee_collections` | `fee_collections` | `LastGameNo` は新しい番号 `last_game_id` に置き換える（その回が消されていたら、それより前で一番新しい回） |
 | `day_closings` | `day_closings` | 同じ（`LastGameNo` は新しい番号に置き換える） |
 | `daily_profits` | `daily_profits` | 同じ |
 | `player_profits` | `player_profits` | 同じ |
@@ -31,6 +31,14 @@ tools/            スプレッドシートから MySQL へデータを移すス�
 
 - 論理日付（営業日）は保存せず、今までどおり「日時」と1日締めから計算する（CLAUDE.md の決まりのまま）。
 - 今後: Excel の売上・お客さんの日ごとの収支を入れる表を足す（中身を確かめてから決める）。
+
+## 進み具合
+
+- 2026-12-16: TiDB Cloud（Starter・AWS Tokyo、名前 `pine`）を作り、接続を確認。`tools/migrate_sheets_to_mysql.py --reset` で全データを移し、件数・人ごとの着順の回数・日ごとの回数がシートと一致（23,598回）。
+  - members で同じ名前が2行あった4人（高橋・はやしs・野口s・小松（こまつ））は、今のアプリと同じく下の行のタイプを使い、登録日は上の行から取った。
+  - `ratings` シートは無かったので空（対局から計算し直す）。`シート6` は使っていないので移していない。
+  - Mac の Python は証明書の場所を知らないので、接続には `certifi` を使う。
+- 次: 新しいアプリ（Next.js）の土台。
 
 ## 進め方
 
