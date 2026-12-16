@@ -452,3 +452,13 @@
 .va .seat-badge.c { background: var(--green); }
 .va .seat-card-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; letter-spacing: 0.05em; }
 .va .radio.row { flex-direction: row; flex-wrap: wrap; gap: 0.4rem 1rem; }
+
+/* 読み込み中の帯 (usePendingBar)。画面のいちばん上を緑の帯が流れる */
+html[data-pending] body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000;
+  background: linear-gradient(90deg, transparent, #1f4d3a 40%, #24633f 60%, transparent);
+  background-size: 50% 100%; background-repeat: no-repeat; animation: va-pending 1s linear infinite;
+}
+@keyframes va-pending { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { html[data-pending] body::before { animation: none; background: #1f4d3a; opacity: 0.6; } }
+html[data-pending] .va main { opacity: 0.75; transition: opacity 0.2s 0.15s; }

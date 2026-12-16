@@ -3,14 +3,29 @@
 // 閲覧アプリの、押して動く共通の部品。選んだ値は URL (?period=…) に入れて、サーバーで画面を作り直す
 // (Streamlit 版で選択を覚えていた session_state の代わり。URL を共有すると同じ画面が出る)
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState, useTransition } from "react";
 import { NameSheet } from "@/app/input/name-sheet";
+
+/** 読み込み中は、画面のいちばん上に細い帯を流す (選び直したあと、画面が変わるまでの間) */
+export function usePendingBar(pending: boolean) {
+  useEffect(() => {
+    if (!pending) return;
+    const el = document.documentElement;
+    el.dataset.pending = String(Number(el.dataset.pending ?? 0) + 1);
+    return () => {
+      const n = Number(el.dataset.pending ?? 1) - 1;
+      if (n > 0) el.dataset.pending = String(n);
+      else delete el.dataset.pending;
+    };
+  }, [pending]);
+}
 
 export function useParam() {
   const router = useRouter();
   const path = usePathname();
   const sp = useSearchParams();
   const [pending, start] = useTransition();
+  usePendingBar(pending);
   const set = (changes: Record<string, string | null>) => {
     const p = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(changes)) {
@@ -330,6 +345,13 @@ export function Tabs({
   panels: ReactNode[];
 }) {
   const [cur, setCur] = useState(0);
+  // 一度開いたタブだけを画面に作る (最初から全部作ると、ランキングでは部品が約9,000個になり、スマホで重い)。
+  // 中身はもう届いているので、初めて開くタブもすぐ出る。開いたタブは残すので、中で選んだものも消えない
+  const [opened, setOpened] = useState<Set<number>>(() => new Set([0]));
+  const open = (i: number) => {
+    setCur(i);
+    if (!opened.has(i)) setOpened(new Set(opened).add(i));
+  };
   return (
     <div>
       <div className="tabs-list" role="tablist">
@@ -339,17 +361,19 @@ export function Tabs({
             type="button"
             role="tab"
             aria-selected={i === cur}
-            onClick={() => setCur(i)}
+            onClick={() => open(i)}
           >
             {l}
           </button>
         ))}
       </div>
-      {panels.map((p, i) => (
-        <div key={i} role="tabpanel" className="tabs-panel" hidden={i !== cur}>
-          {p}
-        </div>
-      ))}
+      {panels.map((p, i) =>
+        opened.has(i) || i === cur ? (
+          <div key={i} role="tabpanel" className="tabs-panel" hidden={i !== cur}>
+            {p}
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }

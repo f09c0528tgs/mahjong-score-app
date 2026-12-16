@@ -38,6 +38,9 @@ export function NameSheet(props: {
   const [q, setQ] = useState("");
   const [cur, setCur] = useState(0);
   const [drag, setDrag] = useState(0);
+  // 名前の一覧は、シートを開いている間だけ作る (閉じている間も作ると、3席×5タイプ×全員で部品が数千個になり、
+  // 入力画面のどのボタンを押しても重くなる)
+  const [shown, setShown] = useState(false);
   const disp = useMemo(() => displayNames(names), [names]);
   const d = (n: string) => disp[n] ?? n;
   const known = useMemo(() => new Set(names), [names]);
@@ -73,13 +76,17 @@ export function NameSheet(props: {
     fit();
     window.visualViewport?.addEventListener("resize", fit);
     window.visualViewport?.addEventListener("scroll", fit);
+    setShown(true);
     el.showModal();
-    requestAnimationFrame(() => {
-      if (pages.current) pages.current.scrollLeft = 0; // いつも「すべて」から始める
-      toTop();
-      mark();
-    });
   };
+  // 一覧ができてから、いつも「すべて」のいちばん上から始める
+  useEffect(() => {
+    if (!shown) return;
+    if (pages.current) pages.current.scrollLeft = 0;
+    toTop();
+    mark();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
   const close = () => sheet.current?.close();
   const toTop = () => {
     for (const pg of Array.from(pages.current?.children ?? [])) (pg as HTMLElement).scrollTop = 0;
@@ -93,6 +100,7 @@ export function NameSheet(props: {
     const el = sheet.current;
     if (!el) return;
     const onClose = () => {
+      setShown(false);
       window.visualViewport?.removeEventListener("resize", fit);
       window.visualViewport?.removeEventListener("scroll", fit);
     };
@@ -257,7 +265,7 @@ export function NameSheet(props: {
             </div>
           </div>
           <div className="pages" ref={pages} onScroll={mark}>
-            {TABS.map((tab, i) => {
+            {shown && TABS.map((tab, i) => {
               const list = hits.filter((n) => !tab.type || types[n] === tab.type);
               const shown = new Set(list);
               const on = (n: string) => shown.has(n);
