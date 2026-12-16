@@ -886,7 +886,7 @@ export function profitPerGameStats(
       months: g.length,
       bestMonth: Math.max(...g.map((x) => x.pt)),
       worstMonth: Math.min(...g.map((x) => x.pt)),
-      avg: g.length ? Math.round(total / g.length) : 0,
+      avg: g.length ? Number(fx(total / g.length, 0)) : 0, // Python の round (ちょうど半分は偶数へ)
       plusRate: g.filter((x) => x.pt > 0).length / g.length,
       games,
       perGame: games > 0 ? total / games : null,

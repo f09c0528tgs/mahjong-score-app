@@ -391,6 +391,7 @@
 .va h5 { font-size: 0.95rem; font-weight: 800; margin: 0.6rem 0 0.3rem; }
 .va .cols4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
 .va .cols-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; align-items: start; }
+.va .cols-2-1-1 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; align-items: end; }
 .va .box { border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; background: transparent; }
 .va .quick-stat-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .va .quick-stat-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; text-align: center; position: relative; overflow: hidden; }
@@ -413,6 +414,21 @@
 .va .score-sheet .summary-row td { background: rgba(31, 77, 58, 0.08); font-weight: 700; border-top: 2px solid var(--border-strong); color: var(--accent); }
 @media (max-width: 640px) {
   .va .cols4 { grid-template-columns: 1fr 1fr; }
-  .va .cols-2-1 { grid-template-columns: 1fr; }
+  .va .cols-2-1, .va .cols-2-1-1 { grid-template-columns: 1fr; }
   .va .quick-stat-item .qs-value { font-size: 1.2rem; }
 }
+
+/* ===== 収支ランキングの表 (main.py の .profit-rank と同じ) =====
+   項目が多いので横スクロールにし、誰の成績か分かるように名前の列を左に固定する */
+.va .profit-rank { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.6rem; }
+.va .profit-rank table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; margin: 0; }
+.va .profit-rank th, .va .profit-rank td {
+  padding: 10px 12px; border: none; border-bottom: 1px solid #d9dfda; background: #fbfbf7; color: #1d2320;
+  font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.va .profit-rank thead th { background: #d9dfda; font-size: 12px; font-weight: 700; }
+.va .profit-rank tbody tr:last-child > * { border-bottom: none; }
+.va .profit-rank th:nth-child(2) { position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 800; border-right: 1px solid #c3cbc4; }
+.va .profit-rank tr > :first-child { text-align: center; }
+/* 金色の文字。明るい金色は読めないので、濃い金色 + 薄い金色の背景にする (コントラスト比 約5.0) */
+.va .profit-rank td.best { color: #8a6100; background: #fff4cf; font-weight: 800; }

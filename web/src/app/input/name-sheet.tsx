@@ -11,7 +11,7 @@ import "./name-sheet.css";
 const norm = (t: string) =>
   t.normalize("NFKC").toLowerCase().replace(/\s+/g, "").replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
-const TABS = [{ type: "", label: "すべて" }, ...TYPE_BUTTON_ORDER.map((t) => ({ type: t as string, label: TYPE_LABELS[t] }))];
+const ALL_TABS = [{ type: "", label: "すべて" }, ...TYPE_BUTTON_ORDER.map((t) => ({ type: t as string, label: TYPE_LABELS[t] }))];
 
 export function NameSheet(props: {
   label: string;
@@ -25,9 +25,11 @@ export function NameSheet(props: {
   title?: string; // シートの見出し (無ければ「〇〇の名前」)
   placeholder?: string; // 選んでいないときの文字 (無ければ「名前を選択」)
   clearLabel?: string; // 選択を外すボタンの文字 (無ければ「空席にする」)
+  byType?: boolean; // false ならタイプの絞り込みを出さない (「すべて」だけ)
   onPick: (name: string | null) => void;
 }) {
   const { label, value, names, types, taken, canClear = true, onPick } = props;
+  const TABS = props.byType === false ? ALL_TABS.slice(0, 1) : ALL_TABS;
   const title = props.title ?? `${label}の名前`;
   const sheet = useRef<HTMLDialogElement>(null);
   const pages = useRef<HTMLDivElement>(null);

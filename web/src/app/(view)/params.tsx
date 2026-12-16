@@ -218,6 +218,7 @@ export function ParamName({
   exclude = [],
   placeholder,
   clearLabel = "選択を外す",
+  byType,
 }: {
   label: string;
   name: string;
@@ -226,6 +227,7 @@ export function ParamName({
   exclude?: string[];
   placeholder?: string;
   clearLabel?: string;
+  byType?: boolean;
 }) {
   const { set, pending } = useParam();
   return (
@@ -241,6 +243,7 @@ export function ParamName({
         title="名前を選ぶ"
         placeholder={placeholder}
         clearLabel={clearLabel}
+        byType={byType}
         onPick={(n) => set({ [name]: n || null })}
       />
     </div>
