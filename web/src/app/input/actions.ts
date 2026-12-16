@@ -1,6 +1,8 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { cookies } from "next/headers";
+import { INPUT_COOKIE, inputAllowed } from "@/lib/pine/input-key";
 import { db, query } from "@/lib/db";
 import {
   loadClosings,
@@ -52,11 +54,18 @@ async function writeLog(action: string, gameId: number | null, detail: string) {
   }
 }
 
+/** 入力アプリを開ける端末か確かめる (合言葉つきのリンクで開いた端末だけ。lib/pine/input-key.ts) */
+async function requireInput() {
+  if (!(await inputAllowed((await cookies()).get(INPUT_COOKIE)?.value)))
+    throw new Error("この端末では入力アプリを使えません。スタッフ用のリンクから開き直してください。");
+}
+
 export type SeatInput = { name: string; type: string; rank: number };
 
 /** 成績を1回分保存する。Returns: 新しい番号 */
 export async function saveGame(input: { table: number; seats: Record<Seat, SeatInput>; memo: string }): Promise<Result<{ id: number }>> {
   try {
+    await requireInput();
     const names = SEATS.map((s) => input.seats[s].name.trim());
     const ranks = SEATS.map((s) => Number(input.seats[s].rank));
     if (names.some((n) => !n) || new Set(names).size !== 3) throw new Error("名前を3人ぶん、別々に選んでください");
@@ -97,6 +106,7 @@ export async function saveGame(input: { table: number; seats: Record<Seat, SeatI
 /** 保存したばかりの1回を消す (スナックバーの「取り消す」。入力欄に戻すので控えは取らない) */
 export async function undoSave(id: number, detail: string): Promise<Result> {
   try {
+    await requireInput();
     const r = (await query("DELETE FROM games WHERE id = ?", [id])) as unknown;
     void r;
     await writeLog("削除", id, detail);
@@ -178,6 +188,7 @@ export type DeletedEntry = { did: number; orig: number; deletedAt: string; detai
 /** この卓で今日 (今の営業日) 消したまま戻していない回 (新しく消した順・15件まで) */
 export async function listDeleted(table: number): Promise<Result<{ items: DeletedEntry[] }>> {
   try {
+    await requireInput();
     const closings = await loadClosings();
     const { today, games, ct } = await loadRecent(closings);
     const rows = await query<{ id: number; deleted_at: string; detail: string; game_snapshot: string | object }>(
@@ -207,6 +218,7 @@ export async function listDeleted(table: number): Promise<Result<{ items: Delete
 /** 消した回を戻す。番号は元の番号 (もう使われていれば新しい番号)。日時は元のまま */
 export async function restoreGame(did: number, table: number): Promise<Result<{ id: number }>> {
   try {
+    await requireInput();
     const rows = await query<{ game_snapshot: string | object; restored_at: string | null }>(
       "SELECT game_snapshot, restored_at FROM deleted_games WHERE id = ?", [did],
     );
@@ -249,6 +261,7 @@ export async function restoreGame(did: number, table: number): Promise<Result<{ 
 /** ゲーム代を集める (= 着順表に区切りを入れる) */
 export async function collectFee(table: number): Promise<Result<{ info: FeeInfo }>> {
   try {
+    await requireInput();
     const [closings, fees] = await Promise.all([loadClosings(), loadFees()]);
     const { today, games } = await loadRecent(closings);
     const open = openSectionGames(games.filter((g) => g.date === today), fees, table);
@@ -267,6 +280,7 @@ export async function collectFee(table: number): Promise<Result<{ info: FeeInfo 
 /** その卓の、その日の最後の集金を取り消す */
 export async function undoFee(table: number, date: string): Promise<Result> {
   try {
+    await requireInput();
     const [closings, fees] = await Promise.all([loadClosings(), loadFees()]);
     const dayIds = new Set((await loadDayGames(date, closings)).filter((g) => g.table === table).map((g) => g.id));
     const cand = fees.filter((f) => f.table === table && dayIds.has(f.last));
@@ -292,6 +306,7 @@ async function insertClosing(at: string, date: string, kind: string, last: numbe
 /** 中間締め / 1日締めをする。targetDate / at を渡すと、その営業日をその日時で締める (12時の自動の1日締め用) */
 export async function doClosing(kind: string, targetDate?: string, at?: string): Promise<Result<{ counts: Counts }>> {
   try {
+    await requireInput();
     const closings = await loadClosings();
     const today = targetDate ?? (await loadRecent(closings)).today;
     const done = new Set(closings.filter((c) => c.date === today).map((c) => c.kind));
@@ -318,6 +333,7 @@ function midWhen(date: string, time: string) {
 /** 中間締めを後から入れる (時刻 time "HH:MM" までに記録した回で) */
 export async function insertMidClosing(date: string, time: string): Promise<Result<{ counts: Counts; at: string }>> {
   try {
+    await requireInput();
     const closings = await loadClosings();
     const done = closings.filter((c) => c.date === date);
     if (done.some((c) => c.kind === CLOSE_MID)) throw new Error("この日の中間締めはもう入っています（ほかの端末で入れた可能性があります）");
@@ -340,6 +356,7 @@ export async function insertMidClosing(date: string, time: string): Promise<Resu
 /** 指定日の締めを取り消す */
 export async function undoClosing(kind: string, date: string): Promise<Result> {
   try {
+    await requireInput();
     const cand = (await loadClosings()).filter((c) => c.date === date && c.kind === kind);
     if (!cand.length) throw new Error("取り消せる締めがありません");
     await query("DELETE FROM day_closings WHERE id = ?", [Math.max(...cand.map((c) => c.id))]);
@@ -358,6 +375,7 @@ const autoTried = new Set<string>();
 
 export async function autoClosePreviousDay(): Promise<{ closed: string | null }> {
   try {
+    await requireInput();
     const closings = await loadClosings();
     const { today, games } = await loadRecent(closings, AUTO_CLOSE_LOOKBACK_DAYS + 2);
     const days = games.map((g) => g.date!).filter((d) => d < today);
@@ -379,6 +397,7 @@ export async function autoClosePreviousDay(): Promise<{ closed: string | null }>
 /** 新規登録 (members に1人追加) */
 export async function registerMember(name: string, type: string): Promise<Result> {
   try {
+    await requireInput();
     name = name.trim();
     if (!name) throw new Error("名前を入れてください");
     if (!TYPE_BUTTON_ORDER.includes(type as never)) throw new Error("タイプを選んでください");
@@ -396,5 +415,6 @@ export async function registerMember(name: string, type: string): Promise<Result
 
 /** 過去の着順表の1日分を読む */
 export async function fetchDay(date: string) {
+  await requireInput();
   return loadDaySnapshot(date);
 }

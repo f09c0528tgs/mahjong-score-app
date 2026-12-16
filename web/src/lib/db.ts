@@ -3,7 +3,7 @@ import { connect } from "@tidbcloud/serverless";
 import { io } from "next/cache";
 
 // TiDB Cloud への接続。接続情報は web/.env.local (公開先では環境変数) から読む。
-// @tidbcloud/serverless はインターネット越し (HTTPS) につなぐ部品なので、Cloudflare でも動く。
+// @tidbcloud/serverless はインターネット越し (HTTPS) につなぐ部品 (公開先の Render からも同じようにつなぐ)。
 // 日時 (DATETIME) は "2026-12-15 21:44:09" のような文字のまま返る。すべて日本時間で入っている。
 let conn: ReturnType<typeof connect> | null = null;
 

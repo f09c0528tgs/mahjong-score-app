@@ -1492,8 +1492,11 @@ function Tables({
 }) {
   const tbl = new Map<number, number[]>();
   for (const m of mine)
-    if ([1, 2, 3].includes(m.rank))
-      tbl.set(m.g.table, [...(tbl.get(m.g.table) ?? []), m.rank]);
+    if ([1, 2, 3].includes(m.rank)) {
+      const list = tbl.get(m.g.table);
+      if (list) list.push(m.rank);
+      else tbl.set(m.g.table, [m.rank]);
+    }
   const tot = [...tbl.values()].reduce((a, x) => a + x.length, 0);
   return (
     <>
@@ -1643,8 +1646,11 @@ function Best({
 }) {
   const days = new Map<string, number[]>();
   for (const m of mine)
-    if ([1, 2, 3].includes(m.rank) && m.g.date)
-      days.set(m.g.date, [...(days.get(m.g.date) ?? []), m.rank]);
+    if ([1, 2, 3].includes(m.rank) && m.g.date) {
+      const list = days.get(m.g.date);
+      if (list) list.push(m.rank);
+      else days.set(m.g.date, [m.rank]);
+    }
   const valid = [...days].filter(([, rs]) => rs.length >= 5);
   const card = (label: string, d: string, rs: number[], color: string) => (
     <div

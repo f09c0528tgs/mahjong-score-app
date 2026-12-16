@@ -154,7 +154,9 @@ function PeriodStats({ v, q }: { v: ViewData; q: SP }) {
       if (r < 1 || r > 3) continue;
       seatR[s].push(r);
       const tp = g.seats[s].type;
-      typeR.set(tp, [...(typeR.get(tp) ?? []), r]);
+      const list = typeR.get(tp);
+      if (list) list.push(r);
+      else typeR.set(tp, [r]);
     }
   const order: Record<string, number> = { A客: 0, B客: 1, AS: 2, BS: 3 };
   const typeRows = [...typeR.keys()]

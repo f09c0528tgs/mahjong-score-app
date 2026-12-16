@@ -1,0 +1,33 @@
+# 新しいアプリ (web/) を Render に公開する設定 (Render の「Blueprint」がこのファイルを読む)。
+# 今の Streamlit 版 (main.py / ranking_view.py) には関係しない。
+# 接続情報 (TIDB_*) は、ここには書かず Render の画面で入れる (sync: false = 画面で入力してもらう)。
+services:
+  - type: web
+    name: pine-score
+    runtime: node
+    rootDir: web
+    region: singapore # 東京に一番近い場所 (データベースは東京)
+    plan: starter # 月 約7ドル。512MB のメモリ・いつも起きている
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: false # main に push しても勝手に公開し直さない (Render の画面で「Deploy」を押したときだけ)
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      # Node が使うメモリの上限。手元で測ると、上限なしでは約500MB (512MB のぎりぎり)、256MB にすると約350MB で動いた
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256
+      - key: TIDB_HOST
+        sync: false
+      - key: TIDB_PORT
+        value: "4000"
+      - key: TIDB_USER
+        sync: false
+      - key: TIDB_PASSWORD
+        sync: false
+      - key: TIDB_DATABASE
+        value: pine
+      # 入力アプリ (/input) の合言葉。スタッフの端末で一度 https://（アドレス）/input?k=合言葉 を開くと、その端末で入力アプリが使える
+      - key: INPUT_KEY
+        sync: false
