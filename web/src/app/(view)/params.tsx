@@ -4,6 +4,7 @@
 // (Streamlit 版で選択を覚えていた session_state の代わり。URL を共有すると同じ画面が出る)
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useState, useTransition } from "react";
+import { NameSheet } from "@/app/input/name-sheet";
 
 export function useParam() {
   const router = useRouter();
@@ -160,12 +161,14 @@ export function ParamDateRange({
   to,
   min,
   max,
+  names = ["from", "to"],
 }: {
   label: string;
   from: string;
   to: string;
   min: string;
   max: string;
+  names?: [string, string];
 }) {
   const { set, pending } = useParam();
   return (
@@ -178,7 +181,9 @@ export function ParamDateRange({
           value={from}
           min={min}
           max={max}
-          onChange={(e) => e.target.value && set({ from: e.target.value })}
+          onChange={(e) =>
+            e.target.value && set({ [names[0]]: e.target.value })
+          }
         />
         <span>〜</span>
         <input
@@ -187,9 +192,57 @@ export function ParamDateRange({
           value={to}
           min={min}
           max={max}
-          onChange={(e) => e.target.value && set({ to: e.target.value })}
+          onChange={(e) =>
+            e.target.value && set({ [names[1]]: e.target.value })
+          }
         />
       </div>
+    </div>
+  );
+}
+
+/** 名前の情報 (名前を選ぶボトムシート用) */
+export type NameInfo = {
+  names: string[];
+  types: Record<string, string>;
+  recent: string[];
+  month: string[];
+};
+
+/** 名前を選ぶ欄 (name_picker)。選んだ名前は URL に入れる。exclude はほかの欄で選んだ人 (一覧に出さない) */
+export function ParamName({
+  label,
+  name,
+  value,
+  info,
+  exclude = [],
+  placeholder,
+  clearLabel = "選択を外す",
+}: {
+  label: string;
+  name: string;
+  value: string;
+  info: NameInfo;
+  exclude?: string[];
+  placeholder?: string;
+  clearLabel?: string;
+}) {
+  const { set, pending } = useParam();
+  return (
+    <div style={{ opacity: pending ? 0.6 : 1 }}>
+      <NameSheet
+        label={label}
+        value={value || null}
+        names={info.names.filter((n) => !exclude.includes(n))}
+        types={info.types}
+        recent={info.recent}
+        month={info.month}
+        taken={{}}
+        title="名前を選ぶ"
+        placeholder={placeholder}
+        clearLabel={clearLabel}
+        onPick={(n) => set({ [name]: n || null })}
+      />
     </div>
   );
 }

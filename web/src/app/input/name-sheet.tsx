@@ -23,6 +23,8 @@ export function NameSheet(props: {
   taken: Record<string, string>;
   canClear?: boolean;
   title?: string; // シートの見出し (無ければ「〇〇の名前」)
+  placeholder?: string; // 選んでいないときの文字 (無ければ「名前を選択」)
+  clearLabel?: string; // 選択を外すボタンの文字 (無ければ「空席にする」)
   onPick: (name: string | null) => void;
 }) {
   const { label, value, names, types, taken, canClear = true, onPick } = props;
@@ -143,10 +145,10 @@ export function NameSheet(props: {
           type="button"
           className={"open" + (value ? "" : " empty")}
           aria-haspopup="dialog"
-          aria-label={`${label} ${value ? d(value) : "名前を選択"}`}
+          aria-label={`${label} ${value ? d(value) : (props.placeholder ?? "名前を選択")}`}
           onClick={open}
         >
-          <span>{value ? d(value) : "名前を選択"}</span>
+          <span>{value ? d(value) : (props.placeholder ?? "名前を選択")}</span>
           <span className="arrow" aria-hidden="true">
             ▾
           </span>
@@ -191,7 +193,7 @@ export function NameSheet(props: {
               </div>
               {canClear && value && (
                 <button type="button" className="text-btn" onClick={() => pick("")}>
-                  空席にする
+                  {props.clearLabel ?? "空席にする"}
                 </button>
               )}
               <button type="button" className="text-btn" aria-label="閉じる" onClick={close}>
