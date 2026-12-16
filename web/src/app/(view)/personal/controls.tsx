@@ -1,27 +1,12 @@
 "use client";
 
 // 個人成績の、押して動く部品 (名前・期間・時間帯を選ぶ、タブ、個人記録の更新)
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useParam } from "../params";
+import { useState, useTransition } from "react";
 import { NameSheet } from "@/app/input/name-sheet";
 import { updateMemberRecord } from "./actions";
-
-/** URL の ?name=…&month=… を書き換えて画面を作り直す */
-function useParam() {
-  const router = useRouter();
-  const path = usePathname();
-  const sp = useSearchParams();
-  const [pending, start] = useTransition();
-  const set = (changes: Record<string, string | null>) => {
-    const p = new URLSearchParams(sp.toString());
-    for (const [k, v] of Object.entries(changes)) {
-      if (v === null || v === "") p.delete(k);
-      else p.set(k, v);
-    }
-    start(() => router.push(`${path}?${p.toString()}`, { scroll: false }));
-  };
-  return { set, pending };
-}
+export { Tabs } from "../params";
 
 export function PlayerPicker(props: { label: string; value: string; names: string[]; types: Record<string, string>; recent: string[]; month: string[] }) {
   const { set, pending } = useParam();
@@ -58,26 +43,6 @@ export function Filters({ months, month, time }: { months: string[]; month: stri
           ))}
         </select>
       </label>
-    </div>
-  );
-}
-
-export function Tabs({ labels, panels }: { labels: string[]; panels: ReactNode[] }) {
-  const [cur, setCur] = useState(0);
-  return (
-    <div>
-      <div className="tabs-list" role="tablist">
-        {labels.map((l, i) => (
-          <button key={l} type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {panels.map((p, i) => (
-        <div key={i} role="tabpanel" className="tabs-panel" hidden={i !== cur}>
-          {p}
-        </div>
-      ))}
     </div>
   );
 }

@@ -1,0 +1,150 @@
+"use client";
+
+// 閲覧アプリの、押して動く共通の部品。選んだ値は URL (?period=…) に入れて、サーバーで画面を作り直す
+// (Streamlit 版で選択を覚えていた session_state の代わり。URL を共有すると同じ画面が出る)
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { type ReactNode, useState, useTransition } from "react";
+
+export function useParam() {
+  const router = useRouter();
+  const path = usePathname();
+  const sp = useSearchParams();
+  const [pending, start] = useTransition();
+  const set = (changes: Record<string, string | null>) => {
+    const p = new URLSearchParams(sp.toString());
+    for (const [k, v] of Object.entries(changes)) {
+      if (v === null || v === "") p.delete(k);
+      else p.set(k, v);
+    }
+    const q = p.toString();
+    start(() => router.push(q ? `${path}?${q}` : path, { scroll: false }));
+  };
+  return { set, pending };
+}
+
+/** 選ぶ欄 (st.selectbox)。def を選ぶと URL から消す */
+export function ParamSelect({ label, name, value, options, def, labels }: { label: string; name: string; value: string; options: string[]; def?: string; labels?: Record<string, string> }) {
+  const { set, pending } = useParam();
+  return (
+    <label style={{ opacity: pending ? 0.6 : 1 }}>
+      <div className="wlabel">{label}</div>
+      <select value={value} onChange={(e) => set({ [name]: e.target.value === def ? null : e.target.value })}>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {labels?.[o] ?? o}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** 数を入れる欄 (st.number_input)。入れ終わったら (欄を離れたら) 反映 */
+export function ParamNumber({ label, name, value, def, min = 1, max }: { label: string; name: string; value: number; def: number; min?: number; max?: number }) {
+  const { set, pending } = useParam();
+  const [text, setText] = useState(String(value));
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setText(String(value));
+  }
+  const commit = () => {
+    let n = Math.trunc(Number(text));
+    if (!Number.isFinite(n)) n = value;
+    n = Math.max(min, max ? Math.min(max, n) : n);
+    setText(String(n));
+    if (n !== value) set({ [name]: n === def ? null : String(n) });
+  };
+  return (
+    <label style={{ opacity: pending ? 0.6 : 1 }}>
+      <div className="wlabel">{label}</div>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && commit()}
+      />
+    </label>
+  );
+}
+
+/** 期間 (開始日〜終了日) を選ぶ欄 (st.date_input の範囲) */
+export function ParamDateRange({ label, from, to, min, max }: { label: string; from: string; to: string; min: string; max: string }) {
+  const { set, pending } = useParam();
+  return (
+    <div style={{ opacity: pending ? 0.6 : 1 }}>
+      <div className="wlabel">{label}</div>
+      <div className="date-range">
+        <input type="date" aria-label="開始日" value={from} min={min} max={max} onChange={(e) => e.target.value && set({ from: e.target.value })} />
+        <span>〜</span>
+        <input type="date" aria-label="終了日" value={to} min={min} max={max} onChange={(e) => e.target.value && set({ to: e.target.value })} />
+      </div>
+    </div>
+  );
+}
+
+/** 1つ選ぶボタン (st.radio) */
+export function ParamRadio({ name, value, options, def }: { name: string; value: string; options: string[]; def: string }) {
+  const { set, pending } = useParam();
+  return (
+    <div className="radio" role="radiogroup" style={{ opacity: pending ? 0.6 : 1 }}>
+      {options.map((o) => (
+        <label key={o}>
+          <input type="radio" checked={o === value} onChange={() => set({ [name]: o === def ? null : o })} />
+          {o}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** 複数選ぶ欄 (st.multiselect)。押すと付け外し */
+export function ParamMulti({ label, name, values, options }: { label: string; name: string; values: string[]; options: string[] }) {
+  const { set, pending } = useParam();
+  const on = new Set(values);
+  return (
+    <div style={{ opacity: pending ? 0.6 : 1 }}>
+      <div className="wlabel">{label}</div>
+      <div className="chips">
+        {options.map((o) => (
+          <button
+            type="button"
+            key={o}
+            aria-pressed={on.has(o)}
+            onClick={() => {
+              const next = on.has(o) ? values.filter((x) => x !== o) : [...values, o];
+              set({ [name]: next.length ? next.join(",") : "-" });
+            }}
+          >
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** タブ (st.tabs)。選んだタブは、画面を作り直しても覚えている */
+export function Tabs({ labels, panels }: { labels: string[]; panels: ReactNode[] }) {
+  const [cur, setCur] = useState(0);
+  return (
+    <div>
+      <div className="tabs-list" role="tablist">
+        {labels.map((l, i) => (
+          <button key={l} type="button" role="tab" aria-selected={i === cur} onClick={() => setCur(i)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {panels.map((p, i) => (
+        <div key={i} role="tabpanel" className="tabs-panel" hidden={i !== cur}>
+          {p}
+        </div>
+      ))}
+    </div>
+  );
+}
