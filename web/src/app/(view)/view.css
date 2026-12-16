@@ -109,6 +109,7 @@
 }
 .va .tabs-list button[aria-selected="true"] { background: #1f4d3a; border-color: #1f4d3a; color: #fff; }
 .va .tabs-panel { display: flex; flex-direction: column; gap: 0.75rem; padding-top: 0.75rem; }
+.va .tabs-panel[hidden] { display: none; } /* 選んでいないタブは隠す (上の display: flex に負けないように) */
 
 /* ===== 入力 (st.selectbox など) ===== */
 .va .field-row { display: grid; grid-template-columns: 1fr 2fr; gap: 0.75rem; }
