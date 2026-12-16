@@ -432,3 +432,23 @@
 .va .profit-rank tr > :first-child { text-align: center; }
 /* 金色の文字。明るい金色は読めないので、濃い金色 + 薄い金色の背景にする (コントラスト比 約5.0) */
 .va .profit-rank td.best { color: #8a6100; background: #fff4cf; font-weight: 800; }
+
+/* ===== データ修正・削除 (main.py の .input-status-bar / .seat-header-row / .seat-badge と同じ) ===== */
+.va .input-status-bar {
+  background: linear-gradient(135deg, var(--bg-card) 0%, rgba(31, 77, 58, 0.05) 100%);
+  border: 1px solid var(--border-accent, var(--border)); border-radius: var(--radius);
+  padding: 0.85rem 1.2rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+}
+.va .input-status-bar .isb-main { color: var(--accent); font-weight: 800; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+.va .input-status-bar .isb-sub { color: var(--text-muted); font-size: 0.82rem; margin-left: auto; }
+.va .seat-header-row { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.6rem; }
+.va .seat-badge {
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px;
+  background: var(--accent); color: #fff; font-weight: 900; font-size: 1.1rem; border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(20, 40, 30, 0.105); flex-shrink: 0;
+}
+.va .seat-badge.a { background: var(--blue); }
+.va .seat-badge.b { background: var(--accent2); }
+.va .seat-badge.c { background: var(--green); }
+.va .seat-card-label { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; letter-spacing: 0.05em; }
+.va .radio.row { flex-direction: row; flex-wrap: wrap; gap: 0.4rem 1rem; }
