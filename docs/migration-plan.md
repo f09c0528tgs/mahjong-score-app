@@ -38,7 +38,19 @@ tools/            スプレッドシートから MySQL へデータを移すス�
   - members で同じ名前が2行あった4人（高橋・はやしs・野口s・小松（こまつ））は、今のアプリと同じく下の行のタイプを使い、登録日は上の行から取った。
   - `ratings` シートは無かったので空（対局から計算し直す）。`シート6` は使っていないので移していない。
   - Mac の Python は証明書の場所を知らないので、接続には `certifi` を使う。
-- 次: 新しいアプリ（Next.js）の土台。
+- 2026-12-16: 新しいアプリの土台（`web/`）。ホーム（最近の8回を MySQL から読んで牌で表示）、スタッフ用ログイン、スタッフ用メニュー（中身は準備中）。手元でログイン・パスワード違い・ログアウト・未ログインでの締め出しを確認、`next build` も通った。
+- 次: 入力の機能（成績を付ける）から。
+
+## 新しいアプリ（`web/`）のメモ
+
+- **Next.js 16**（2026-12 時点の最新）。昔の Next.js と違うところがあるので、書く前に `web/node_modules/next/dist/docs/` を読む（`web/AGENTS.md` にも書いてある）。
+  - `middleware.ts` は **`proxy.ts`** に名前が変わった（`web/src/proxy.ts`）。
+  - **Cache Components** が有効。`export const dynamic = "force-dynamic"` は使えない。データベースや cookie・今の時刻を読む部品は `<Suspense>` の中に置き、読む前に `await io()`（`next/cache`）を呼ぶ（`query()` と `isStaff()` の中で呼んでいる）。
+- データベース: `web/src/lib/db.ts` の `query()`。日時は "2026-12-15 21:44:09" の文字のまま（日本時間）。
+- 名前の表示: `web/src/lib/names.ts` の `displayName()`（かっこの中を出さない。Streamlit 版と同じ）。
+- **スタッフ用ログイン**: お店で1つのパスワード（`STAFF_PASSWORD`）。合えば署名付きの cookie（`SESSION_SECRET` で署名、約180日）を渡す。`/staff` 以下は `proxy.ts` で締め出し、さらに各画面・書き込みの直前に `requireStaff()` で確かめる（proxy だけに頼らない）。お客さん用の閲覧はログインなし。
+- 色・牌の見た目は `web/src/app/globals.css`（Streamlit 版と同じ色）。ロゴは `web/public/logo.jpg`（main.py の `LOGO_DATA_URI` と同じ画像）。
+- 動かし方: `cd web && npm install && npm run dev` → http://localhost:3000 。接続情報は `web/.env.local`（見本は `web/.env.example`）。
 
 ## 進め方
 

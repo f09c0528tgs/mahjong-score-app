@@ -1,0 +1,86 @@
+/* ぱいん成績管理: 「卓の緑 × 牌の白」(Streamlit 版と同じ色) */
+:root {
+  --bg: #eceee9;          /* 明るい灰緑の背景 */
+  --card: #f4f5f1;
+  --key: #fbfbf7;         /* 牌の白 */
+  --accent: #1f4d3a;      /* 卓の緑 */
+  --accent-bright: #2f6b52;
+  --accent-soft: rgba(31, 77, 58, 0.12);
+  --green: #24633f;
+  --red: #9a2f2f;
+  --blue: #274f85;
+  --text: #1d2320;
+  --muted: #56605a;
+  --border: #cfd5cf;
+  --border-strong: #c3cbc4;
+  --tile-back: #2f6b52;   /* 牌の背 */
+  --rank1: #b3261e;
+  --rank2: #23507a;
+  --rank3: #1d2320;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+a { color: var(--accent); }
+.page { max-width: 640px; margin: 0 auto; padding: 16px 14px 48px; }
+
+/* 上の緑の帯 */
+.band {
+  display: flex; align-items: center; gap: 14px; background: var(--accent); color: #fff;
+  border-radius: 14px; padding: 16px 18px; margin: 0 0 12px;
+}
+.band img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #fff; border: 2px solid #fff; flex: none; }
+.band b { display: block; font-size: 1.35rem; font-weight: 900; line-height: 1.25; }
+.band small { display: block; font-size: 0.8rem; color: #d3e3da; margin-top: 2px; }
+
+h1 { font-size: 1.4rem; margin: 8px 0 12px; }
+h2 { font-size: 1rem; color: var(--muted); margin: 20px 0 8px; font-weight: 700; }
+
+/* カード・一覧 */
+.card { background: var(--key); border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 14px; }
+.list { list-style: none; margin: 0; padding: 0; background: var(--key); border: 1px solid var(--border-strong); border-radius: 12px; overflow: hidden; }
+.list > li { padding: 10px 14px; border-top: 1px solid var(--border); }
+.list > li:first-child { border-top: none; }
+.list a.row { display: flex; align-items: center; justify-content: space-between; color: var(--text); text-decoration: none; font-weight: 700; }
+.list a.row::after { content: "›"; color: var(--muted); font-size: 1.3rem; line-height: 1; }
+.muted { color: var(--muted); font-size: 0.85rem; }
+.soon { color: var(--muted); font-weight: 400; font-size: 0.8rem; margin-left: 6px; }
+
+/* 最近の回 */
+.game { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.game time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.85rem; min-width: 7.5em; }
+.seat { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
+
+/* 着順の牌 (白い面 + 下に緑の牌の背。1着=赤・2着=青・3着=黒) */
+.rk {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 2.1em;
+  border-radius: 4px; background: var(--key); border: 1px solid var(--border-strong); box-shadow: 0 3px 0 var(--tile-back);
+  font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; margin-bottom: 3px; vertical-align: middle;
+}
+.rk.sm { font-size: 0.76rem; box-shadow: 0 2px 0 var(--tile-back); margin-bottom: 2px; }
+.rk1 { color: var(--rank1); } .rk2 { color: var(--rank2); } .rk3 { color: var(--rank3); }
+
+/* ボタン・入力 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 20px;
+  border-radius: 12px; border: 1px solid var(--border-strong); background: var(--key); color: var(--text);
+  font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn.block { width: 100%; }
+input[type="password"], input[type="text"] {
+  width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border-strong);
+  background: var(--key); color: var(--text); font: inherit; font-size: 16px;
+}
+input:focus-visible, .btn:focus-visible, a:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2px; border-color: var(--accent); }
+label { display: block; font-weight: 700; margin: 0 0 6px; }
+.error { color: var(--red); font-weight: 700; margin: 8px 0 0; }
+.stack > * + * { margin-top: 12px; }
