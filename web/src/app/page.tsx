@@ -83,11 +83,11 @@ export default function Home() {
         <RecentGames />
       </Suspense>
 
-      <h2>スタッフ</h2>
+      <h2>入力担当の方へ</h2>
       <ul className="list">
         <li>
-          <Link className="row" href="/staff">
-            スタッフ用の画面
+          <Link className="row" href="/input">
+            成績入力アプリ
           </Link>
         </li>
       </ul>
