@@ -61,7 +61,7 @@ export function Shop({ v, q }: { v: ViewData; q: SP }) {
       <p className="caption">
         店舗全体の稼働状況を、月別・曜日別・時間帯別などさまざまな切り口で分析します。
       </p>
-      <div className="field-row" style={{ gridTemplateColumns: "2fr 1fr" }}>
+      <div className="field-row wide-first">
         <ParamDateRange
           label="集計期間"
           from={from}

@@ -240,7 +240,7 @@ function Best100({ rows }: { rows: PlayerStat[] }) {
           <th style={{ width: 75 }}>平均着順</th>
           <th style={{ width: 75 }}>1着数</th>
           <th style={{ width: 75 }}>トップ率</th>
-          <th style={{ textAlign: "left" }}>期間 (対局番号 / 日時)</th>
+          <th className="best-period" style={{ textAlign: "left" }}>期間 (対局番号 / 日時)</th>
         </tr>
       </thead>
       <tbody>
@@ -257,6 +257,11 @@ function Best100({ rows }: { rows: PlayerStat[] }) {
               }}
             >
               {displayName(r.name)}
+              {/* スマホでは「期間」の列を出さず、名前の下に小さく出す */}
+              <div className="best-period-sub">
+                {String(r.best100_start).slice(0, 10).replaceAll("-", "/")} 〜{" "}
+                {String(r.best100_end).slice(0, 10).replaceAll("-", "/")}
+              </div>
             </td>
             <td
               style={{
@@ -269,7 +274,7 @@ function Best100({ rows }: { rows: PlayerStat[] }) {
             </td>
             <td style={{ fontSize: "inherit" }}>
               {r.best100_first}
-              <span style={{ color: "var(--text-muted)", fontSize: "0.7rem" }}>
+              <span className="best-sub" style={{ color: "var(--text-muted)", fontSize: "0.7rem" }}>
                 {" "}
                 / 2着{r.best100_second} / 3着{r.best100_third}
               </span>
@@ -283,7 +288,7 @@ function Best100({ rows }: { rows: PlayerStat[] }) {
             >
               {fx(n(r, "best100_top_rate")!, 1)}%
             </td>
-            <td style={{ textAlign: "left", fontSize: "inherit" }}>
+            <td className="best-period" style={{ textAlign: "left", fontSize: "inherit" }}>
               <div style={{ fontSize: "0.85rem", lineHeight: 1.35 }}>
                 <div style={{ fontWeight: 600 }}>
                   📅 {String(r.best100_start).slice(0, 10).replaceAll("-", "/")}{" "}
@@ -1048,7 +1053,7 @@ export async function Ranking({ sp }: { sp: Promise<SP> }) {
 
   const head = (
     <>
-      <div className="field-row" style={{ gridTemplateColumns: "2fr 1fr" }}>
+      <div className="field-row wide-first">
         <ParamSelect
           label="📅 集計期間"
           name="period"

@@ -68,6 +68,9 @@ function GameList({ games }: { games: Game[] }) {
   );
 }
 
+// 着順の分布の表は列が多いので、スマホではみ出さないよう2つに分けて出す (先頭のプレイヤー列は両方に付く)
+const STAT_SPLIT = [["打数", "平均着順", "トップ率", "ラス回避率"], ["1着", "2着", "3着"]];
+
 function statRow(name: string, rs: number[], d1: number) {
   const c = rs.length;
   const n = (k: number) => rs.filter((r) => r === k).length;
@@ -221,7 +224,7 @@ export function Versus2({
         ]}
       />
       <SectionTitle icon="📊">着順の分布</SectionTitle>
-      <FitTable rows={[statRow(p1, r1s, 1), statRow(p2, r2s, 1)]} />
+      <FitTable rows={[statRow(p1, r1s, 1), statRow(p2, r2s, 1)]} split={STAT_SPLIT} />
       <SectionTitle icon="⚔️">直接対決の内訳</SectionTitle>
       <p className="caption">
         {n1} の着順 × {n2} の着順 (同卓した全試合)
@@ -441,6 +444,7 @@ export function Versus3({
         rows={ps
           .filter((p) => ranks.get(p)!.length)
           .map((p) => statRow(p, ranks.get(p)!, 1))}
+        split={STAT_SPLIT}
       />
       <SectionTitle icon="🎯">着順パターン</SectionTitle>
       <p className="caption">3人のうち誰が何着だったかの集計 (全{total}試合)</p>

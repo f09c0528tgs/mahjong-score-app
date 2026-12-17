@@ -119,7 +119,7 @@ function PeriodStats({ v, q }: { v: ViewData; q: SP }) {
   if (time === TIMES[1]) t = t.filter(isDay);
   else if (time === TIMES[2]) t = t.filter((g) => !isDay(g));
   const controls = (
-    <div className="field-row" style={{ gridTemplateColumns: "2fr 1fr" }}>
+    <div className="field-row wide-first">
       <ParamDateRange
         label="集計期間"
         from={from}

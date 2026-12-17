@@ -113,6 +113,8 @@
 
 /* ===== 入力 (st.selectbox など) ===== */
 .va .field-row { display: grid; grid-template-columns: 1fr 2fr; gap: 0.75rem; }
+.va .field-row.wide-first { grid-template-columns: 2fr 1fr; } /* 期間 (広い) + 時間帯 など */
+.va .best-period-sub { display: none; } /* ベスト100半荘: スマホだけ名前の下に期間を出す */
 .va .wlabel { font-size: 14px; margin-bottom: 4px; }
 .va select, .va input[type="text"], .va input[type="number"] {
   width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #cfd5cf; background: #fbfbf7;
@@ -189,16 +191,26 @@
 
 @media (max-width: 640px) {
   .va-main { padding: 0.8rem 0.85rem 4rem; gap: 0.65rem; }
-  .va .stats-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .va .stats-table th, .va .stats-table td { word-break: keep-all; overflow-wrap: normal; }
+  /* 表のまま幅いっぱいに広げ、列は同じ幅で並べる (display: block にすると中身が左に寄ってしまう) */
+  .va .stats-stack .stats-table { table-layout: fixed; } /* 数字を並べるだけの表は、列を同じ幅に */
+  /* 日本語は折り返してよいが、数字 (R2210.7 など) は途中で切らない */
+  .va .stats-table th, .va .stats-table td { word-break: normal; overflow-wrap: normal; min-width: 3.4em; } /* 2文字 (三段など) は1行に収める */
+  .va .stats-table th[style*="width"] { width: auto !important; } /* パソコン用に決めた列の幅は、スマホでは使わない */
+  .va .best-period { display: none; }
+  .va .best-period-sub { display: block; font-size: 0.68rem; font-weight: 400; color: var(--text-muted); margin-top: 2px; }
+  .va .best-sub { display: none; } /* 2着・3着の数はスマホでは省く (列が細くて崩れるため) */
   .va .stats-table th { padding: 6px 8px; }
   .va .stats-table td { padding: 8px; font-size: 14px; }
+  /* 上のナビはスマホでは 4列×2段に並べ、右が切れて隠れないようにする */
+  .va .topnav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; margin-bottom: -0.2rem; }
+  .va .topnav a, .va .topnav span { padding: 0.3rem 0.2rem; font-size: 0.78rem; min-height: 38px; }
+  .va .fit-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; } /* 万一はみ出しても切れずに横に動かせる */
   .va .fit-table { font-size: 0.76rem; }
   .va .fit-table th { font-size: 0.66rem; padding: 5px 3px; }
-  .va .fit-table td { padding: 5px 4px; }
+  .va .fit-table td { padding: 5px 3px; }
   .va .fit-table .fit-sub { font-size: 0.64rem; }
   .va details.exp > summary { padding: 0.6rem 0.85rem; }
-  .va .field-row, .va .cols2, .va .cols3 { grid-template-columns: 1fr; }
+  .va .field-row, .va .field-row.wide-first, .va .cols2, .va .cols3 { grid-template-columns: 1fr; }
 }
 
 /* ===== ランキング ===== */
