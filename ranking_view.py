@@ -42,6 +42,19 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+# --- 新しいアプリへの移転 (2026-12-17〜) ---
+# 成績の入力は新しいアプリ (MySQL + Next.js) の入力画面に移った。こちらはお知らせだけを出し、
+# 読み込み・保存はしない (まちがってスプレッドシートに入力しないように。スプレッドシートは控えとして残す)。
+# 新しい入力画面は合言葉つきのリンクで開くので、ここにはアドレスを出さない。
+st.markdown("""
+<div style="max-width:480px;margin:3rem auto;padding:1.6rem 1.4rem;background:#fbfbf7;border:1px solid #c3cbc4;
+  border-radius:12px;color:#1d2320;text-align:center;font-family:sans-serif;">
+  <div style="font-size:1.25rem;font-weight:800;margin-bottom:0.6rem;">成績の入力は新しいアプリに移りました</div>
+  <div style="font-size:0.95rem;line-height:1.7;">こちらには入力しないでください。<br>お店から届いた「スタッフ用のリンク」から、新しい入力画面を開いてください。</div>
+</div>
+""", unsafe_allow_html=True)
+st.stop()
+
 CUSTOM_CSS = """
 <style>
 /* ==========================================================
