@@ -11,7 +11,10 @@
 | `main.py` | 閲覧・分析・修正。新しい成績の入力機能は無い | お客さん・スタッフ | `docs/main-app.md` |
 | `ranking_view.py` | 成績入力・着順表・集金・締め・新規登録 | 入力担当スタッフ | `docs/input-app.md` |
 
-- **作り直し中**（2026-12-12〜）: MySQL（TiDB Cloud）＋ Next.js（`web/`）に移している。計画と進み具合は `docs/migration-plan.md`。完成するまでは上の2本とスプレッドシートが本番。`web/.env.local`（接続情報）と Excel ファイルはコミットしない。
+- **2026-12-17 の朝に新しいアプリへ切り替えた。今の本番は `web/`（Next.js）＋ MySQL（TiDB Cloud）で、https://pine-score.onrender.com （Render）に公開している。** 上の2本（Streamlit）は移転のお知らせを出すだけで、スプレッドシートはもう書き換えない（切り替え時点の控えとして残す）。このファイルの下の説明は、主に古い2本とスプレッドシートのもの。新しいアプリの説明と経緯は `docs/migration-plan.md`。
+  - **`tools/migrate_sheets_to_mysql.py --reset` は二度と使わない**（MySQL を作り直すので、新しいアプリで入力したデータが消える）。
+  - Render は `autoDeploy: false`。main に push したあと、Render の画面で「Deploy」を押したときだけ公開し直される。
+  - `web/.env.local`（接続情報）と Excel ファイルはコミットしない。
 - 細かい仕様や注意点を書き足すときは詳細メモへ。このファイルには、両アプリに共通する大事なルールだけを書く。仕様が変わったら古い説明は書き換える。
 
 ## 実行と公開
