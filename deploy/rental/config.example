@@ -1,0 +1,9 @@
+# これを写して deploy/rental/config を作る (config はコミットしない)
+SSH_USER=サーバーID
+SSH_HOST=svXXXXX.xserver.jp
+SSH_KEY="$HOME/Downloads/サーバーID.key"
+DOMAIN=example.com
+PORT=3000
+DB_NAME=サーバーID_pine
+DB_USER=サーバーID_pine
+SSH_IP=   # 名前で引けないときだけ、サーバーのIPアドレス

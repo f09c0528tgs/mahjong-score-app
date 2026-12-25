@@ -23,3 +23,6 @@ web/.wrangler/
 # お店の Excel (お客さんの名前・売上が入るので公開リポジトリに載せない)
 *.xlsx
 *.xls
+
+# レンタルサーバーの接続先 (このPCだけの設定)
+deploy/rental/config

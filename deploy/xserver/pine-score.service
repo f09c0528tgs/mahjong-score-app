@@ -1,0 +1,21 @@
+# アプリを動かし続ける設定 (サーバーを再起動しても、落ちても、自動で立ち上がる)
+[Unit]
+Description=pine-score (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pine
+WorkingDirectory=/srv/pine-score/current/web
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=512
+# 外からは直接つながらない (Caddy だけがここへ渡す)
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

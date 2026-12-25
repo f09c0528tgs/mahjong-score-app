@@ -1,0 +1,26 @@
+# pine-score: https://住所/ に来たアクセスを、サーバー内で動いているアプリへ渡す
+# (__PORT__ は deploy.sh が置きかえる)
+
+# サーバー側のページの使い回し (キャッシュ) を切る。成績と入力画面は、毎回アプリに作らせる
+SetEnvIf Request_URI ".*" Ngx_Cache_NoCacheMode
+
+DirectoryIndex disabled
+Options -Indexes
+RewriteEngine on
+
+# https の証明書の更新に使う場所は、そのまま通す
+RewriteRule ^\.well-known/ - [L]
+
+RewriteCond %{HTTPS} !on
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+# アプリに「https で来た」と伝える (合言葉の目印を https 専用にするため)。住所は転送のときに自動で付く
+RequestHeader set X-Forwarded-Proto https
+RequestHeader unset X-Forwarded-Host
+
+# 画面の部品 (public_html/_next/static) は、ファイルがあれば直接返す。名前に中身の番号が入るので長く覚えてよい
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^_next/static/ - [L,E=PINE_STATIC:1]
+Header set Cache-Control "public, max-age=31536000, immutable" env=PINE_STATIC
+
+RewriteRule ^(.*)$ http://127.0.0.1:__PORT__/$1 [P,L]

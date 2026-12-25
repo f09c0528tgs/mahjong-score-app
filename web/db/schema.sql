@@ -1,6 +1,7 @@
 -- ぱいん成績管理: MySQL (TiDB Cloud) のデータの入れ物
 -- いまの Google スプレッドシートの各シートを、表にしたもの。
 -- 文字は utf8mb4 (日本語・絵文字も入る)。日時はすべて日本時間 (JST) のまま入れる。
+-- 名前などの比べ方は utf8mb4_bin (大文字小文字・全角半角を区別する)。TiDB の初期値と同じで、MariaDB では書かないと変わってしまう。
 -- AUTO_ID_CACHE=1: TiDB は番号 (AUTO_INCREMENT) をまとめて先取りするので、飛び飛びになることがある。
 --   これを付けると MySQL と同じく 1 ずつ順に振られる (MySQL ではただのコメントとして無視される)。
 
@@ -15,7 +16,7 @@ CREATE TABLE IF NOT EXISTS members (
   max_han_on      DATE         NULL,
   yakuman_count   INT          NOT NULL DEFAULT 0,
   UNIQUE KEY uq_members_name (name)
-) DEFAULT CHARSET = utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
 
 -- 1回 (半荘) の記録 (score シートの1行)
 -- いまの GameNo には同じ番号が重なっている行がある (2026-12 時点で12行) ので、
@@ -30,7 +31,7 @@ CREATE TABLE IF NOT EXISTS games (
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY ix_games_played_at (played_at),
   KEY ix_games_legacy (legacy_game_no)
-) DEFAULT CHARSET = utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
 
 -- 1回の中の3つの席 (A/B/C)。名前は文字のまま持つ (members に無い名前の昔の記録もあるため)
 CREATE TABLE IF NOT EXISTS game_seats (
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS game_seats (
   PRIMARY KEY (game_id, seat),
   KEY ix_seats_player (player_name),
   CONSTRAINT fk_seats_game FOREIGN KEY (game_id) REFERENCES games (id) ON DELETE CASCADE
-) DEFAULT CHARSET = utf8mb4;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
 
 -- 消した回の控え (deleted_scores シート)。消す直前の内容を丸ごと残す
 CREATE TABLE IF NOT EXISTS deleted_games (
@@ -51,7 +52,7 @@ CREATE TABLE IF NOT EXISTS deleted_games (
   detail          VARCHAR(500) NOT NULL DEFAULT '',
   game_snapshot   JSON         NOT NULL,            -- games と3席の内容
   restored_at     DATETIME     NULL                 -- 元に戻したとき
-) DEFAULT CHARSET = utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
 
 -- 操作の記録 (logs シート)
 CREATE TABLE IF NOT EXISTS logs (
@@ -62,7 +63,7 @@ CREATE TABLE IF NOT EXISTS logs (
   legacy_game_no  INT          NULL,                -- スプレッドシート時代の GameNo (消した回も入る)
   detail          TEXT         NULL,
   KEY ix_logs_at (logged_at)
-) DEFAULT CHARSET = utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
 
 -- ゲーム代の集金 = 着順表の区切り (fee_collections シート)
 CREATE TABLE IF NOT EXISTS fee_collections (
@@ -72,7 +73,7 @@ CREATE TABLE IF NOT EXISTS fee_collections (
   last_game_id    INT          NOT NULL,            -- この回までを集めた
   chips           INT          NOT NULL,            -- 枚数
   breakdown       VARCHAR(500) NOT NULL DEFAULT ''  -- 内訳
-) DEFAULT CHARSET = utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
 
 -- 中間締め・1日締め (day_closings シート)
 CREATE TABLE IF NOT EXISTS day_closings (
@@ -88,7 +89,7 @@ CREATE TABLE IF NOT EXISTS day_closings (
   b_staff         INT          NOT NULL DEFAULT 0,
   unknown         INT          NOT NULL DEFAULT 0,
   KEY ix_closings_date (business_date)
-) DEFAULT CHARSET = utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin /*T![auto_id_cache] AUTO_ID_CACHE = 1 */;
 
 -- お店の日ごとの利益 (daily_profits シート)
 CREATE TABLE IF NOT EXISTS daily_profits (
@@ -97,7 +98,7 @@ CREATE TABLE IF NOT EXISTS daily_profits (
   mix_diff        INT          NULL,
   real_profit     INT          NULL,
   PRIMARY KEY (business_date, time_slot)
-) DEFAULT CHARSET = utf8mb4;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
 
 -- 個人の月ごとの収支pt (player_profits シート)
 CREATE TABLE IF NOT EXISTS player_profits (
@@ -106,7 +107,7 @@ CREATE TABLE IF NOT EXISTS player_profits (
   profit_pt       INT          NOT NULL,
   memo            VARCHAR(255) NOT NULL DEFAULT '',
   PRIMARY KEY (player_name, month)
-) DEFAULT CHARSET = utf8mb4;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
 
 -- レーティング・段位 (ratings シート)。対局から計算し直せるので、表示を速くするための控え
 CREATE TABLE IF NOT EXISTS ratings (
@@ -115,4 +116,4 @@ CREATE TABLE IF NOT EXISTS ratings (
   games           INT          NOT NULL,
   dan_index       INT          NOT NULL,
   dan_pt          INT          NOT NULL
-) DEFAULT CHARSET = utf8mb4;
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin;
