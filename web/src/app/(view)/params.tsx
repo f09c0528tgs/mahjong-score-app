@@ -298,34 +298,6 @@ export function ParamRadio({
   );
 }
 
-/** よく使う選び方を1回で決めるボタン (期間の「直近3か月」など)。set は URL の値で、null は元に戻す */
-export function ParamPresets({
-  label,
-  items,
-}: {
-  label: string;
-  items: { label: string; on: boolean; set: Record<string, string | null> }[];
-}) {
-  const { set, pending } = useParam();
-  return (
-    <div style={{ opacity: pending ? 0.6 : 1 }}>
-      <div className="wlabel">{label}</div>
-      <div className="chips">
-        {items.map((x) => (
-          <button
-            type="button"
-            key={x.label}
-            aria-pressed={x.on}
-            onClick={() => set(x.set)}
-          >
-            {x.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** 複数選ぶ欄 (st.multiselect)。押すと付け外し */
 export function ParamMulti({
   label,

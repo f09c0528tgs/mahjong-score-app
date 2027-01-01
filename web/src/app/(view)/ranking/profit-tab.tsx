@@ -14,22 +14,18 @@ import {
 import { memo, type ViewData } from "@/lib/pine/view-data";
 import { recordsOf } from "@/lib/pine/view-stats";
 import { BarChart } from "../charts";
-import { ParamNumber, ParamPresets, ParamSelect } from "../params";
 import { Alert, FitTable, signed } from "../ui";
 import { RaceChart } from "./race-chart";
 import { RankList } from "./rank-list";
 
-type SP = Record<string, string | string[] | undefined>;
-const str = (q: SP, k: string) =>
-  typeof q[k] === "string" ? (q[k] as string) : "";
-
 // 人ごとの線の色。隣どうしが色覚の違いでも見分けられる並び (この順番で使う)
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 const RECENT = 3;
+const MIN_GAMES = PROFIT_RANK_MIN_GAMES;
 
 type P = ProfitStat & {
   list: ProfitMonth[]; // 月の古い順
-  recent: number; // 期間の最後の3か月の合計
+  recent: number; // 登録のある最後の3か月の合計
   bestYm: string;
   worstYm: string;
 };
@@ -41,20 +37,21 @@ type Sort = {
   asc?: boolean;
   money?: boolean; // プラス・マイナスで色を付ける
   rate?: boolean; // 打数が少ないと極端になるので、規定打数で絞る
+  ym?: (p: P) => string; // その記録の月
 };
 const pc = (d: number) => (v: number) => `${fx(v * 100, d)}%`;
 const SORTS: Record<string, Sort> = {
-  通算収支: { val: (p) => p.total, text: (v) => signed(v), note: "期間の収支の合計", money: true },
-  月平均: { val: (p) => p.avg, text: (v) => signed(v), note: "収支が登録されている1か月あたり", money: true },
+  通算収支: { val: (p) => p.total, text: (v) => signed(v), note: "収支の合計", money: true },
+  月平均: { val: (p) => p.avg, text: (v) => signed(v), note: "1か月あたりの収支", money: true },
   "1半荘あたり": { val: (p) => p.perGame, text: (v) => signed(v, 1), note: "収支の合計 ÷ 打数", money: true, rate: true },
-  直近3か月: { val: (p) => p.recent, text: (v) => signed(v), note: "期間の最後の3か月の合計", money: true },
-  プラス月の割合: { val: (p) => p.plusRate, text: pc(0), note: "収支がプラスだった月の割合" },
-  最高月: { val: (p) => p.bestMonth, text: (v) => signed(v), note: "いちばん勝った月の収支", money: true },
-  最低月: { val: (p) => p.worstMonth, text: (v) => signed(v), note: "いちばん負けた月の収支 (大きい人ほど大負けが少ない)", money: true },
+  直近3か月: { val: (p) => p.recent, text: (v) => signed(v), note: "最後の3か月の合計", money: true },
+  プラス月の割合: { val: (p) => p.plusRate, text: pc(0), note: "勝った月の割合" },
+  最高月: { val: (p) => p.bestMonth, text: (v) => signed(v), note: "いちばん勝った月の収支", money: true, ym: (p) => p.bestYm },
+  最低月: { val: (p) => p.worstMonth, text: (v) => signed(v), note: "負けが小さい順", money: true, ym: (p) => p.worstYm },
   平均着順: { val: (p) => p.avgRank, text: (v) => fx(v, 3), note: "小さいほど良い", asc: true, rate: true },
   トップ率: { val: (p) => p.topRate, text: pc(2), note: "1着を取った割合", rate: true },
   ラス回避率: { val: (p) => p.lastAvoid, text: pc(2), note: "3着にならなかった割合", rate: true },
-  打数: { val: (p) => p.games, text: (v) => v.toLocaleString("en-US"), note: "収支が登録されている月の対局数" },
+  打数: { val: (p) => p.games, text: (v) => v.toLocaleString("en-US"), note: "収支がある月の対局数" },
 };
 
 const tone = (v: number) => (v > 0 ? "plus" : v < 0 ? "minus" : undefined);
@@ -124,6 +121,45 @@ function leader(ps: P[], val: (p: P) => number | null) {
   return { best, who };
 }
 
+/** 1つの項目の順位表 (小さい表。スマホで横に2つ並べる) */
+function ItemTable({ title, s, ps }: { title: string; s: Sort; ps: P[] }) {
+  const show = ps.filter((p) => s.val(p) !== null && (!s.rate || p.games >= MIN_GAMES));
+  return (
+    <section className="pf-item">
+      <h5>{title}</h5>
+      <p>{s.note}</p>
+      {!show.length ? (
+        <p>データなし</p>
+      ) : (
+        <table>
+          <thead className="sr">
+            <tr>
+              <th>順位</th>
+              <th>名前</th>
+              <th>{title}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {competitionRank(show, (p) => s.val(p)!, !!s.asc).map((p) => {
+              const x = s.val(p)!;
+              return (
+                <tr key={p.name} className={p.順位 === 1 ? "first" : undefined}>
+                  <td>{p.順位}</td>
+                  <th scope="row">{displayName(p.name)}</th>
+                  <td className={s.money ? tone(x) : undefined}>
+                    {s.text(x)}
+                    {s.ym && <small>{s.ym(p)}</small>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 /** 月 × 人の早見表。万pt の小数1桁 */
 function MonthGrid({ ps, yms }: { ps: P[]; yms: string[] }) {
   const max = Math.max(1, ...ps.flatMap((p) => p.list.map((m) => Math.abs(m.pt))));
@@ -181,58 +217,17 @@ function MonthGrid({ ps, yms }: { ps: P[]; yms: string[] }) {
   );
 }
 
-export function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
+export function ProfitTab({ v }: { v: ViewData }) {
   if (!v.profits.length) return <Alert>収支データが登録されていません。</Alert>;
   const yms = [...new Set(v.profits.map((x) => x.ym))].sort();
   const first = yms[0],
     end = yms[yms.length - 1];
-  const from = yms.includes(str(q, "pf")) ? str(q, "pf") : first;
-  const to = yms.includes(str(q, "pt")) ? str(q, "pt") : end;
-  const sort = Object.hasOwn(SORTS, str(q, "ps")) ? str(q, "ps") : "通算収支";
-  const S = SORTS[sort];
-  const minG = Math.max(1, Math.trunc(Number(str(q, "pmin"))) || PROFIT_RANK_MIN_GAMES);
-
-  const range = (a: string, b: string) => ({
-    on: from === a && to === b,
-    set: { pf: a === first ? null : a, pt: b === end ? null : b },
-  });
-  const years = [...new Set(yms.map((m) => m.slice(0, 4)))];
-  const presets = [
-    { label: "全期間", ...range(first, end) },
-    ...(years.length > 1
-      ? years.reverse().map((y) => {
-          const m = yms.filter((x) => x.startsWith(y));
-          return { label: `${y}年`, ...range(m[0], m[m.length - 1]) };
-        })
-      : []),
-    ...[6, 3].filter((k) => yms.length > k).map((k) => ({ label: `直近${k}か月`, ...range(yms[yms.length - k], end) })),
-    ...(yms.length > 1 ? [{ label: `最新の月`, ...range(end, end) }] : []),
-  ];
-  const head = (
-    <>
-      <ParamPresets label="期間" items={presets} />
-      <div className="cols2 keep">
-        <ParamSelect label="開始月" name="pf" value={from} options={yms} def={first} />
-        <ParamSelect label="終了月" name="pt" value={to} options={yms} def={end} />
-      </div>
-    </>
-  );
-  const d = v.profits.filter((x) => x.ym >= from && x.ym <= to);
-  if (!d.length)
-    return (
-      <>
-        {head}
-        <Alert kind="warning">該当期間のデータがありません。開始月と終了月を確かめてください。</Alert>
-      </>
-    );
-
   const mr = memo(v, "monthlyRanks", () => monthlyRanks(recordsOf(v)));
-  const inRange = yms.filter((m) => m >= from && m <= to);
-  const last3 = new Set(inRange.slice(-RECENT));
+  const last3 = new Set(yms.slice(-RECENT));
   const byName = new Map<string, ProfitMonth[]>();
-  for (const m of profitMonthsWithGames(d, mr))
+  for (const m of profitMonthsWithGames(v.profits, mr))
     byName.set(m.name, [...(byName.get(m.name) ?? []), m]);
-  const ps: P[] = profitPerGameStats(d, mr).map((s) => {
+  const ps: P[] = profitPerGameStats(v.profits, mr).map((s) => {
     const list = byName.get(s.name)!;
     return {
       ...s,
@@ -244,12 +239,12 @@ export function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
   });
   const byTotal = competitionRank(ps, (p) => p.total, false);
 
-  // 期間の最後の月が入る前の順位と比べる (通算収支で並べているときだけ)
+  // いちばん新しい月が入る前の順位と比べる
   const prev = new Map(
-    inRange.length > 1
+    yms.length > 1
       ? competitionRank(
           ps
-            .map((p) => ({ name: p.name, list: p.list.filter((m) => m.ym < to) }))
+            .map((p) => ({ name: p.name, list: p.list.filter((m) => m.ym < end) }))
             .filter((p) => p.list.length)
             .map((p) => ({ name: p.name, t: p.list.reduce((a, m) => a + m.pt, 0) })),
           (p) => p.t,
@@ -259,7 +254,7 @@ export function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
   );
   const move = (p: P & { 順位: number }) => {
     const was = prev.get(p.name);
-    if (sort !== "通算収支" || was === undefined || was === p.順位) return null;
+    if (was === undefined || was === p.順位) return null;
     const up = was > p.順位;
     return (
       <span className={`rl-move ${up ? "up" : "down"}`}>
@@ -270,20 +265,16 @@ export function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
     );
   };
 
-  const show = ps.filter((p) => S.val(p) !== null && (!S.rate || p.games >= minG));
-  const ranked = competitionRank(show, (p) => S.val(p)!, !!S.asc);
-  const max = Math.max(1e-9, ...ranked.map((p) => Math.abs(S.val(p)!)));
-  const hidden = S.rate ? ps.length - show.length : 0;
-
-  const elig = ps.filter((p) => p.games >= minG);
+  const max = Math.max(1e-9, ...byTotal.map((p) => Math.abs(p.total)));
+  const elig = ps.filter((p) => p.games >= MIN_GAMES);
   const tops: [string, ReturnType<typeof leader>, (b: number) => string, (w: P[]) => string][] = [
-    ["通算トップ", leader(ps, (p) => p.total), (b) => signed(b), () => "期間の合計"],
+    ["通算トップ", leader(ps, (p) => p.total), (b) => signed(b), () => `${yms.length}か月の合計`],
     ["1か月の最高", leader(ps, (p) => p.bestMonth), (b) => signed(b), (w) => w.map((p) => p.bestYm).join("・")],
-    ["1半荘あたりトップ", leader(elig, (p) => p.perGame), (b) => signed(b, 1), () => `${minG}打以上の人`],
+    ["1半荘あたりトップ", leader(elig, (p) => p.perGame), (b) => signed(b, 1), () => `${MIN_GAMES}打以上の人`],
     ["プラス月の割合トップ", leader(ps, (p) => p.plusRate), pc(0), (w) => w.length === 1 ? `${w[0].months}か月中${plusMonths(w[0])}か月` : `${w.length}人が同じ`],
   ];
 
-  // 線の色は、期間や順位が変わっても同じ人は同じ色になるよう、登録のある全員の名前の順で決める
+  // 線の色は、順位が変わっても同じ人は同じ色になるよう、登録のある全員の名前の順で決める
   const everyone = [...new Set(v.profits.map((x) => x.name))].sort();
   const few = everyone.length <= COLORS.length;
   const raceOf = byTotal.slice(0, COLORS.length);
@@ -293,15 +284,14 @@ export function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
     return {
       name: displayName(p.name),
       color: COLORS[colorNames.indexOf(p.name)],
-      cum: cumulative(inRange.map((m) => pt.get(m) ?? 0)),
+      cum: cumulative(yms.map((m) => pt.get(m) ?? 0)),
     };
   });
   const noGames = ps.filter((p) => p.games === 0);
-  const grand = d.reduce((a, x) => a + x.pt, 0);
+  const grand = v.profits.reduce((a, x) => a + x.pt, 0);
 
   return (
     <>
-      {head}
       <dl className="pf-tops">
         {tops.map(([label, t, text, sub]) =>
           t ? (
@@ -319,68 +309,66 @@ export function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
         )}
       </dl>
 
-      <h4>順位</h4>
-      <div className={S.rate ? "cols2 keep" : undefined}>
-        <ParamSelect label="並び替え" name="ps" value={sort} options={Object.keys(SORTS)} def="通算収支" />
-        {S.rate && <ParamNumber label="規定打数" name="pmin" value={minG} def={PROFIT_RANK_MIN_GAMES} min={1} />}
+      <h4>通算収支の順位</h4>
+      <p className="caption">
+        名前を押すと、月ごとの内訳が出ます。
+        {yms.length > 1 && `▲▼は、${end} の収支が入る前からの順位の動きです。`}
+      </p>
+      <RankList
+        items={byTotal.map((p) => ({
+          name: p.name,
+          rank: p.順位,
+          value: signed(p.total),
+          tone: p.total,
+          bar: p.total / max,
+          badge: move(p),
+          sub: (
+            <>
+              <span>月平均 {signed(p.avg)}</span>
+              {p.perGame !== null && <span>1半荘 {signed(p.perGame, 1)}</span>}
+              <span>
+                プラス月 {plusMonths(p)}/{p.months}
+              </span>
+            </>
+          ),
+          detail: <Detail p={p} />,
+        }))}
+      />
+
+      <h4>項目ごとの順位</h4>
+      <div className="pf-items">
+        {Object.entries(SORTS)
+          .filter(([k]) => k !== "通算収支")
+          .map(([k, s]) => (
+            <ItemTable key={k} title={k} s={s} ps={ps} />
+          ))}
       </div>
       <p className="caption">
-        {sort}: {S.note}。名前を押すと、月ごとの内訳が出ます。
-        {sort === "通算収支" && inRange.length > 1 && `▲▼は、${to} の収支が入る前からの順位の動きです。`}
+        1半荘あたり・平均着順・トップ率・ラス回避率は、{MIN_GAMES}打以上の人だけで順位を付けています。
       </p>
-      {!ranked.length ? (
-        <Alert kind="warning">表示できる人がいません。規定打数を下げてみてください。</Alert>
-      ) : (
-        <RankList
-          items={ranked.map((p) => {
-            const x = S.val(p)!;
-            return {
-              name: p.name,
-              rank: p.順位,
-              value: S.text(x),
-              tone: S.money ? x : undefined,
-              bar: S.asc ? null : x / max,
-              badge: move(p),
-              sub: [
-                sort !== "通算収支" && `通算 ${signed(p.total)}`,
-                sort === "通算収支" && `月平均 ${signed(p.avg)}`,
-                sort !== "1半荘あたり" && p.perGame !== null && `1半荘 ${signed(p.perGame, 1)}`,
-                sort !== "プラス月の割合" && `プラス月 ${plusMonths(p)}/${p.months}`,
-              ]
-                .filter((t): t is string => !!t)
-                .slice(0, 3)
-                .map((t) => <span key={t}>{t}</span>),
-              detail: <Detail p={p} />,
-            };
-          })}
-        />
-      )}
-      {hidden > 0 && (
-        <p className="caption">{minG}打に届いていない {hidden}人は出していません。</p>
-      )}
       {noGames.length > 0 && (
         <p className="caption">
-          この期間の対局データが無い人: {noGames.map((p) => displayName(p.name)).join("、")}（打数や着順の項目には出ません）
+          対局データが無い人: {noGames.map((p) => displayName(p.name)).join("、")}（打数や着順の項目には出ません）
         </p>
       )}
 
-      {inRange.length > 1 && (
+      {yms.length > 1 && (
         <>
           <h4>累計の推移</h4>
-          <RaceChart key={`${from}:${to}`} months={inRange} lines={lines} />
+          <RaceChart months={yms} lines={lines} />
           {ps.length > raceOf.length && <p className="caption">通算収支の上位{raceOf.length}人を出しています。</p>}
         </>
       )}
 
       <h4>月ごとの早見表</h4>
-      <MonthGrid ps={byTotal} yms={inRange} />
+      <MonthGrid ps={byTotal} yms={yms} />
       <p className="caption">
         単位は万pt（+1.5 は +15,000pt）。色が濃いほど大きな勝ち負けで、太い枠はその月のトップです。
       </p>
 
       <div className="pts">
         <span className="rankpt-pt">
-          期間 <strong>{from} 〜 {to}</strong>
+          期間 <strong>{first} 〜 {end}</strong>
         </span>
         <span className="rankpt-pt">
           対象 <strong>{ps.length}</strong>人

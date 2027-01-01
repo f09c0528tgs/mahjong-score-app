@@ -993,7 +993,7 @@ export async function Ranking({ sp }: { sp: Promise<SP> }) {
 
   const tabs: [string, ReactNode][] = [
     ["🏆 ランキングPT総合", <PtTab key="pt" v={v} minGames={minGames} />],
-    ["💴 通算収支", <ProfitTab key="pf" v={v} q={q} />],
+    ["💴 通算収支", <ProfitTab key="pf" v={v} />],
     [
       "🏅 レーティング",
       <>
