@@ -19,13 +19,14 @@ import {
   ParamMulti,
   ParamNumber,
   ParamRadio,
-  ParamSlider,
   ParamSelect,
   Tabs,
 } from "../params";
-import { Alert, DanBadge, Expander, FitTable, type Row, signed } from "../ui";
+import { Alert, DanBadge, Expander, FitTable } from "../ui";
 import { ratingsOf, recordsOf } from "@/lib/pine/view-stats";
 import { fx } from "@/lib/pine/format";
+import { ProfitTab } from "./profit-tab";
+import { RankList } from "./rank-list";
 
 type SP = Record<string, string | string[] | undefined>;
 const str = (q: SP, k: string) =>
@@ -64,22 +65,9 @@ export function Split<T>({
   );
 }
 
-const RMAP: Record<string, string> = {
-  avg_rank: "平均着順",
-  top_rate: "トップ率",
-  second_rate: "2着率",
-  last_avoid_rate: "ラス回避率",
-  max_win_streak: "最長連勝",
-  max_last_streak: "最長連続ラス",
-  max_second_streak: "最長連続2着",
-  max_last_avoid_streak: "最長連続ラス回避",
-  max_no_top_streak: "最長連続トップ無し",
-  three_win_count: "3連勝以上回数",
-  four_win_count: "4連勝以上回数",
-  five_win_count: "5連勝以上回数",
-};
+const RATE_COLS = ["avg_rank", "top_rate", "second_rate", "last_avoid_rate"];
 
-/** show_ranking_split と同じ表 */
+/** 1つの項目の順位 (上位20位まで)。並べた項目のほかの成績も、名前の下に小さく出す */
 function RankTable({
   rows,
   col,
@@ -100,24 +88,36 @@ function RankTable({
     (r) => r.順位 <= 20,
   );
   const dateCol = `${col}_date`;
+  const max = Math.max(1e-9, ...res.map((r) => n(r, col) ?? 0));
+  const rates: [string, (r: PlayerStat) => string][] = [
+    ["avg_rank", (r) => `平均 ${fx(n(r, "avg_rank")!, 2)}着`],
+    ["top_rate", (r) => `トップ ${fx(n(r, "top_rate")!, 1)}%`],
+    ["last_avoid_rate", (r) => `ラス回避 ${fx(n(r, "last_avoid_rate")!, 1)}%`],
+  ];
   return (
-    <FitTable
-      rows={res.map((r) => {
+    <RankList
+      items={res.map((r) => {
+        const x = n(r, col)!;
+        const sub: string[] = [];
         if (col === "games")
-          return {
-            順位: r.順位,
-            名前: r.name,
-            打数: r.games,
-            "平均/日": fx(Number(r.games_per_day), 1),
-          };
-        const o: Row = {
-          順位: r.順位,
-          名前: r.name,
-          [RMAP[col] ?? col]: fmt ? fmt(n(r, col)!) : n(r, col),
-          打数: r.games,
+          sub.push(
+            `${r.days}日`,
+            `1日平均 ${fx(Number(r.games_per_day), 1)}`,
+            rates[0][1](r),
+          );
+        else {
+          sub.push(`${r.games}打`);
+          if (RATE_COLS.includes(col))
+            sub.push(...rates.filter(([c]) => c !== col).map(([, t]) => t(r)));
+          if (dateCol in r && r[dateCol]) sub.push(String(r[dateCol]));
+        }
+        return {
+          name: r.name,
+          rank: r.順位,
+          value: fmt ? fmt(x) : String(x),
+          bar: asc ? null : x / max, // 平均着順は小さいほど良いので、棒は出さない
+          sub: sub.map((t) => <span key={t}>{t}</span>),
         };
-        if (dateCol in r) o["達成期間"] = String(r[dateCol]);
-        return o;
       })}
     />
   );
@@ -163,14 +163,21 @@ function SubAvg({
               </Alert>
             );
           return (
-            <FitTable
-              rows={competitionRank(f, (r) => n(r, avgCol)!, true)
+            <RankList
+              items={competitionRank(f, (r) => n(r, avgCol)!, true)
                 .filter((r) => r.順位 <= 20)
                 .map((r) => ({
-                  順位: r.順位,
-                  名前: r.name,
-                  [`平均着順(${short})`]: fx(n(r, avgCol)!, 3),
-                  [`${short}打数`]: n(r, gamesCol),
+                  name: r.name,
+                  rank: r.順位,
+                  value: fx(n(r, avgCol)!, 3),
+                  sub: (
+                    <>
+                      <span>
+                        {short} {n(r, gamesCol)}打
+                      </span>
+                      <span>全体の平均 {fx(n(r, "avg_rank")!, 3)}</span>
+                    </>
+                  ),
                 }))}
             />
           );
@@ -185,14 +192,12 @@ function ProbTable({
   rows,
   rate,
   samples,
-  label,
   empty,
   minSamples = 10,
 }: {
   rows: PlayerStat[];
   rate: string;
   samples: string;
-  label: string;
   empty: string;
   minSamples?: number;
 }) {
@@ -206,20 +211,27 @@ function ProbTable({
         {empty}が{minSamples}以上のプレイヤーがいません
       </Alert>
     );
+  const res = competitionRank(f, (r) => n(r, rate)!, false).filter(
+    (r) => r.順位 <= 20,
+  );
+  const max = Math.max(1e-9, ...res.map((r) => n(r, rate)!));
   return (
-    <FitTable
-      rows={competitionRank(f, (r) => n(r, rate)!, false)
-        .filter((r) => r.順位 <= 20)
-        .map((r) => {
-          const o: Row = {
-            順位: r.順位,
-            名前: r.name,
-            [label]: `${fx(n(r, rate)!, 2)}%`,
-            "分子/分母": `${Math.trunc((n(r, rate)! / 100) * n(r, samples)! + 0.5)}/${n(r, samples)}`,
-          };
-          if (samples !== "five_win_samples") o["打数"] = r.games;
-          return o;
-        })}
+    <RankList
+      items={res.map((r) => ({
+        name: r.name,
+        rank: r.順位,
+        value: `${fx(n(r, rate)!, 2)}%`,
+        bar: n(r, rate)! / max,
+        sub: (
+          <>
+            <span>
+              {n(r, samples)}回中{" "}
+              {Math.trunc((n(r, rate)! / 100) * n(r, samples)! + 0.5)}回
+            </span>
+            {samples !== "five_win_samples" && <span>{r.games}打</span>}
+          </>
+        ),
+      }))}
     />
   );
 }
@@ -492,190 +504,6 @@ function PtTab({ v, minGames }: { v: ViewData; minGames: number }) {
           </li>
         </ul>
       </Expander>
-    </>
-  );
-}
-
-// ===== 通算収支 =====
-function ProfitTab({ v, q }: { v: ViewData; q: SP }) {
-  if (!v.profits.length) return <Alert>収支データが登録されていません。</Alert>;
-  const yms = [...new Set(v.profits.map((x) => x.ym))].sort();
-  const from = yms.includes(str(q, "pf")) ? str(q, "pf") : yms[0];
-  const to = yms.includes(str(q, "pt")) ? str(q, "pt") : yms[yms.length - 1];
-  const sorts = ["通算収支", "月平均", "1半荘あたり"];
-  const sort = sorts.includes(str(q, "ps")) ? str(q, "ps") : "通算収支";
-  const minG = Math.max(1, Math.min(200, Number(str(q, "pmin")) || 20));
-  const controls = (
-    <div className="cols3">
-      <ParamSelect
-        label="開始月"
-        name="pf"
-        value={from}
-        options={yms}
-        def={yms[0]}
-      />
-      <ParamSelect
-        label="終了月"
-        name="pt"
-        value={to}
-        options={yms}
-        def={yms[yms.length - 1]}
-      />
-      <ParamSelect
-        label="並び替え"
-        name="ps"
-        value={sort}
-        options={sorts}
-        def="通算収支"
-      />
-    </div>
-  );
-  const d = v.profits.filter((x) => x.ym >= from && x.ym <= to);
-  const caption = (
-    <p className="caption">
-      収支管理で登録した月別収支ptの集計。プラスは獲得、マイナスは支払いです。「1半荘あたり」は同じ期間の対局データから打数を集計して算出しています。
-    </p>
-  );
-  if (!d.length)
-    return (
-      <>
-        {caption}
-        {controls}
-        <Alert kind="warning">該当期間のデータがありません</Alert>
-      </>
-    );
-  // 名前ごとに集計 (Streamlit 版の groupby は名前の順)
-  const by = new Map<
-    string,
-    { total: number; months: Set<string>; max: number; min: number }
-  >();
-  for (const x of d) {
-    const a = by.get(x.name) ?? {
-      total: 0,
-      months: new Set<string>(),
-      max: -Infinity,
-      min: Infinity,
-    };
-    a.total += x.pt;
-    a.months.add(x.ym);
-    a.max = Math.max(a.max, x.pt);
-    a.min = Math.min(a.min, x.pt);
-    by.set(x.name, a);
-  }
-  // 同じ期間 (暦の月) の打数
-  const games = new Map<string, number>();
-  for (const g of v.games) {
-    const ym = g.at.slice(0, 7);
-    if (ym < from || ym > to) continue;
-    for (const s of ["A", "B", "C"] as const) {
-      const { name, rank } = g.seats[s];
-      if (name && [1, 2, 3].includes(rank))
-        games.set(name, (games.get(name) ?? 0) + 1);
-    }
-  }
-  const agg = [...by.keys()].sort().map((name) => {
-    const a = by.get(name)!;
-    const g = games.get(name) ?? 0;
-    const avg = Math.round(a.total / a.months.size);
-    return {
-      name,
-      total: a.total,
-      months: a.months.size,
-      max: a.max,
-      min: a.min,
-      avg,
-      games: g,
-      per: g > 0 ? a.total / g : null,
-    };
-  });
-  let show = agg;
-  if (sort === "1半荘あたり")
-    show = agg.filter((x) => x.per !== null && x.games >= minG);
-  const key = (x: (typeof agg)[number]) =>
-    sort === "通算収支" ? x.total : sort === "月平均" ? x.avg : x.per!;
-  const noGames = agg.filter((x) => x.games === 0);
-  const grand = d.reduce((a, x) => a + x.pt, 0);
-  return (
-    <>
-      {caption}
-      {controls}
-      {sort === "1半荘あたり" && (
-        <ParamSlider
-          label="規定打数 (この打数未満は非表示)"
-          name="pmin"
-          value={minG}
-          def={20}
-          min={1}
-          max={200}
-        />
-      )}
-      {!show.length ? (
-        <Alert kind="warning">表示できるデータがありません</Alert>
-      ) : (
-        <>
-          <FitTable
-            rows={competitionRank(show, key, false).map((x) => ({
-              順位: x.順位,
-              名前: x.name,
-              通算収支: signed(x.total),
-              月平均: signed(x.avg),
-              "1半荘あたり": x.per === null ? "—" : signed(x.per, 1),
-              打数: x.games,
-              月数: x.months,
-              最高月: signed(x.max),
-              最低月: signed(x.min),
-            }))}
-            keyCols={2}
-            split={[
-              ["通算収支", "月平均", "1半荘あたり"],
-              ["打数", "月数", "最高月", "最低月"],
-            ]}
-          />
-          <p className="caption">
-            💡 <strong>{sort}</strong> の大きい順に並べています。単位はすべて
-            pt。
-          </p>
-        </>
-      )}
-      {noGames.length > 0 && (
-        <p className="caption">
-          ⚠️ 収支は登録されているが、この期間の対局データが無い人が{" "}
-          <strong>{noGames.length}人</strong> います (
-          {noGames
-            .slice(0, 5)
-            .map((x) => displayName(x.name))
-            .join("、")}
-          {noGames.length > 5 ? " ほか" : ""}
-          )。「1半荘あたり」での並び替え時は除外されます。
-        </p>
-      )}
-      <div className="pts">
-        <span className="rankpt-pt">
-          📅 期間{" "}
-          <strong>
-            {from} 〜 {to}
-          </strong>
-        </span>
-        <span className="rankpt-pt">
-          👥 対象 <strong>{agg.length}</strong>人
-        </span>
-        <span className="rankpt-pt">
-          合計{" "}
-          <strong
-            style={{
-              color:
-                grand > 0
-                  ? "var(--green)"
-                  : grand < 0
-                    ? "var(--red)"
-                    : undefined,
-            }}
-          >
-            {signed(grand)}
-          </strong>{" "}
-          pt
-        </span>
-      </div>
     </>
   );
 }
@@ -1314,7 +1142,6 @@ export async function Ranking({ sp }: { sp: Promise<SP> }) {
               rows={x}
               rate="five_win_rate"
               samples="five_win_samples"
-              label="5連勝以上確率"
               empty="打数"
               minSamples={50}
             />
@@ -1336,7 +1163,6 @@ export async function Ranking({ sp }: { sp: Promise<SP> }) {
               rows={x}
               rate="top_after_top_rate"
               samples="top_after_top_samples"
-              label="連勝確率"
               empty="トップ数"
             />
           )}
@@ -1357,7 +1183,6 @@ export async function Ranking({ sp }: { sp: Promise<SP> }) {
               rows={x}
               rate="second_after_second_rate"
               samples="second_after_second_samples"
-              label="連続2着率"
               empty="2着数"
             />
           )}
@@ -1378,7 +1203,6 @@ export async function Ranking({ sp }: { sp: Promise<SP> }) {
               rows={x}
               rate="last_after_last_rate"
               samples="last_after_last_samples"
-              label="連続ラス率"
               empty="ラス数"
             />
           )}
