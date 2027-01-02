@@ -88,7 +88,6 @@ function RankTable({
     (r) => r.順位 <= 20,
   );
   const dateCol = `${col}_date`;
-  const max = Math.max(1e-9, ...res.map((r) => n(r, col) ?? 0));
   const rates: [string, (r: PlayerStat) => string][] = [
     ["avg_rank", (r) => `平均 ${fx(n(r, "avg_rank")!, 2)}着`],
     ["top_rate", (r) => `トップ ${fx(n(r, "top_rate")!, 1)}%`],
@@ -115,7 +114,6 @@ function RankTable({
           name: r.name,
           rank: r.順位,
           value: fmt ? fmt(x) : String(x),
-          bar: asc ? null : x / max, // 平均着順は小さいほど良いので、棒は出さない
           sub: sub.map((t) => <span key={t}>{t}</span>),
         };
       })}
@@ -214,14 +212,12 @@ function ProbTable({
   const res = competitionRank(f, (r) => n(r, rate)!, false).filter(
     (r) => r.順位 <= 20,
   );
-  const max = Math.max(1e-9, ...res.map((r) => n(r, rate)!));
   return (
     <RankList
       items={res.map((r) => ({
         name: r.name,
         rank: r.順位,
         value: `${fx(n(r, rate)!, 2)}%`,
-        bar: n(r, rate)! / max,
         sub: (
           <>
             <span>

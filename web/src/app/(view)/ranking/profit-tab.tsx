@@ -265,7 +265,6 @@ export function ProfitTab({ v }: { v: ViewData }) {
     );
   };
 
-  const max = Math.max(1e-9, ...byTotal.map((p) => Math.abs(p.total)));
   const elig = ps.filter((p) => p.games >= MIN_GAMES);
   const tops: [string, ReturnType<typeof leader>, (b: number) => string, (w: P[]) => string][] = [
     ["通算トップ", leader(ps, (p) => p.total), (b) => signed(b), () => `${yms.length}か月の合計`],
@@ -320,7 +319,6 @@ export function ProfitTab({ v }: { v: ViewData }) {
           rank: p.順位,
           value: signed(p.total),
           tone: p.total,
-          bar: p.total / max,
           badge: move(p),
           sub: (
             <>
